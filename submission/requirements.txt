@@ -1,5 +1,8 @@
 # policy.py (inference) uses ONLY the Python standard library (3.8+).
-# The packages below are needed only to re-train (train.py) or re-run the
-# offline evaluation (evaluate.py). Tested with Python 3.12.
-numpy>=1.24
-scikit-learn>=1.3
+#
+# The pins below are needed only to re-train (train.py), re-run the offline
+# evaluation (evaluate.py, experiments.py) or run the full test suite.
+# train.py exports sklearn's internal tree arrays to JSON, so retrain with the
+# pinned scikit-learn; tests/test_train.py checks export parity.
+numpy==2.4.2
+scikit-learn==1.8.0

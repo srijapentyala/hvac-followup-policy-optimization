@@ -169,8 +169,9 @@ immediately).
 
 ### 3.4 Model selection and experiments that did *not* help
 
-Compared on the same cross-fitted protocol (`results/model_selection.*`,
-`results/improvement_experiments.*`):
+Compared on the same cross-fitted protocol. Every round is reproducible with
+`python experiments.py <round>`; outputs are in `results/` (`model_selection.*`,
+`improvement_experiments.*`, `innovation_experiments.*`, `final_round.*`):
 
 | Variant | WDR | Paired WDR gain vs chosen [95% CI] | Verdict |
 |---|---:|---|---|
@@ -313,4 +314,12 @@ rather than roll back. Then expand to 25% and 50% only if the guardrails hold.
 ## Reproducibility
 
 See `README.md`. `python train.py --include-valid` rebuilds the submitted model
-(seeded), and `python evaluate.py` reproduces the tables in `results/`.
+(seeded), `python evaluate.py` reproduces the tables in `results/`, and
+`python experiments.py <round>` reproduces each experiment round.
+
+**Tests** (`tests/`): besides policy behaviour and robustness, the estimators are
+checked against a synthetic problem with a *known* true value. PDWIS and WDR
+recover it, WDR stays correct when the value model is deliberately wrong
+(double robustness), and an injected weighting bug makes these tests fail. FQI is
+checked to prefer a delayed reward over an immediate one, the JSON export to
+match sklearn, and the features to ignore post-decision (leakage) fields.

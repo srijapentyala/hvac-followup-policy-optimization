@@ -1,0 +1,14 @@
+# Lint config for the submission (starter/ is the provided code and is left as-is).
+line-length = 110
+target-version = "py38"
+extend-exclude = ["starter"]
+
+[lint]
+select = ["E", "F", "W", "B", "SIM", "I", "UP"]
+ignore = [
+  "UP006", "UP007", "UP035", "UP045",  # keep typing.Dict/Optional: policy.py must run on Python 3.8
+  "E731",                     # small lambda builders are intentional in experiments.py
+]
+
+[lint.isort]
+force-sort-within-sections = true

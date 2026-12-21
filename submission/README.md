@@ -23,44 +23,50 @@ Only fields of the current `observation` are used, including
 
 ```text
 submission/
-  README.md                 this file
-  report.md                 strategy, evaluation, limitations, rollout plan
-  policy.py                 act(): guardrail + Q-model + rule fallback (stdlib only)
-  train.py                  Fitted Q-Iteration; exports models/fqi_model.json
-  evaluate.py               cross-fitted off-policy evaluation of all policies
-  models/fqi_model.json     trained model (8 tree ensembles, ~0.5 MB)
-  results/                  evaluation outputs:
-    ope_results.md/.json      main cross-fitted comparison + slices (from evaluate.py)
-    outcome_rates.*           opt-out / sales / bookings / reviews per policy
-    model_selection.*         hyperparameter selection run (script, log, json)
-    improvement_experiments.* variants tried after selection (none adopted)
-    innovation_experiments.*  structured / pooled / monotonic / ensemble Q (none adopted)
-    final_round.*             exact last turn, per-turn, policy trees, hparams (none adopted)
+  README.md               this file
+  report.md               strategy, evaluation, limitations, rollout plan
+  policy.py               act(): guardrail + Q-model + rule fallback (stdlib only)
+  train.py                Fitted Q-Iteration; exports models/fqi_model.json
+  evaluate.py             cross-fitted off-policy evaluation (PDWIS, WDR, FQE)
+  experiments.py          model selection + ablation rounds, business outcome rates
+  structured_q.py         outcome-decomposed Q model (evaluated, not adopted)
+  models/fqi_model.json   trained model (8 tree ensembles, ~0.5 MB)
+  results/
+    ope_results.md/.json          main comparison + slices        (evaluate.py)
+    outcome_rates.json            opt-out / sales / reviews ...   (experiments.py outcomes)
+    model_selection.*             hyperparameter selection        (experiments.py selection)
+    improvement_experiments.*     features, bagging, trust region (experiments.py improvement)
+    innovation_experiments.*      structured / pooled / monotonic (experiments.py innovation)
+    final_round.*                 last turn, per-turn, trees      (experiments.py final)
     policy_explained_tree_depth4.txt  readable approximation of the policy (65% agreement)
-  tests/test_policy.py      behavioural + robustness tests (stdlib unittest)
-  requirements.txt          numpy + scikit-learn, for training/evaluation only
+  tests/
+    test_policy.py   behaviour + robustness of act()           (stdlib only)
+    test_ope.py      estimators recover a KNOWN true value; WDR stays correct with a wrong model
+    test_train.py    FQI prefers a delayed reward; JSON export == sklearn; no leakage fields
+  requirements.txt  pinned numpy + scikit-learn, for training / evaluation / full tests only
 ```
 
 ## Reproduce
 
-From inside `submission/`, with the repo's `data/` directory one level up:
+From inside `submission/`, with the company's logs in `../data/`:
 
 ```bash
-pip install -r requirements.txt          # only needed for train/evaluate
+pip install -r requirements.txt          # only needed for train / evaluate / full tests
 
-python train.py --include-valid          # ~1 min: rebuilds models/fqi_model.json
-                                         #   on train+valid logs (the submitted model)
-python evaluate.py                       # ~15-30 min: 4-fold cross-fitted OPE of
-                                         #   baselines and our policies -> results/
-python -m unittest discover -s tests     # behavioural tests
+python -m unittest discover -s tests     # 16 tests (~10 s); test_policy runs without numpy
+python train.py --include-valid          # ~1 min: rebuilds models/fqi_model.json bit-identically
+python evaluate.py                       # ~15 min: cross-fitted OPE of baselines + ours -> results/
+python experiments.py final              # any round: selection | improvement | innovation | final | outcomes
+python experiments.py final --smoke      # 1-minute wiring check on 2k episodes
 cd .. && python starter/check_policy.py --policy submission/policy.py
 ```
 
 `train.py` without `--include-valid` trains on `train_logs.jsonl` only. All
 randomness is seeded (`random_state=0`, fold seed 0), so reruns reproduce the
 model and the tables. Training checks that the exported pure-Python model
-matches sklearn's predictions (max abs diff ~1e-5).
+matches sklearn (max abs diff ~1e-5), and `tests/test_train.py` guards it.
 
-The model is produced with **scikit-learn 1.8.0 / numpy 2.4.2 / Python 3.12**.
-The JSON export reads sklearn's internal tree arrays (`_predictors`), so use a
-recent sklearn to retrain. Inference does not depend on sklearn at all.
+The model is produced with **scikit-learn 1.8.0 / numpy 2.4.2 / Python 3.12**
+(pinned in `requirements.txt`). The JSON export reads sklearn's internal tree
+arrays (`_predictors`), which is why the version is pinned. Inference does not
+depend on sklearn at all. Code style: `ruff check .` at the repo root (config in `ruff.toml`).

@@ -24,7 +24,7 @@ import sys
 from typing import Dict, List, Sequence
 
 import numpy as np
-from sklearn.ensemble import HistGradientBoostingRegressor, HistGradientBoostingClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -69,7 +69,7 @@ class Logs:
     def __len__(self) -> int:
         return len(self.rows)
 
-    def subset(self, mask: np.ndarray) -> "Logs":
+    def subset(self, mask: np.ndarray) -> Logs:
         """Row subset (use whole-episode masks to keep episodes intact)."""
         sub = Logs.__new__(Logs)
         idx = np.flatnonzero(mask)
@@ -109,9 +109,9 @@ def fit_fqi(logs: Logs, params: Dict = None, n_iters: int = N_FQI_ITERS,
     if target_policy is not None:
         pi_next = np.asarray(target_policy(logs.Xn, logs.next_obs))
     for it in range(n_iters):
-        if target_policy is None:
+        if target_policy is None:  # noqa: SIM108  (FQI: bootstrap from the best next action)
             v_next = next_q.max(axis=1)
-        else:
+        else:                       # FQE: bootstrap from the evaluated policy's action
             v_next = next_q[np.arange(len(logs)), pi_next]
         y = logs.r + np.where(logs.done, 0.0, v_next)
         for ai in range(len(ACTIONS)):
