@@ -1,0 +1,20 @@
+  fold 1/4 done in 969s
+  fold 2/4 done in 779s
+  fold 3/4 done in 816s
+  fold 4/4 done in 5233s
+[simple_rule] WDR   -3.74 [ -7.14, -0.33]  PDWIS   -6.00 [-10.81, -1.18]  DM   -0.33  ESS/fold 33
+[rule_policy] WDR   16.49 [ 14.79, 18.18]  PDWIS   14.83 [ 12.72, 16.94]  DM   17.02  ESS/fold 8
+[fqi_default] WDR   18.92 [ 11.51, 26.32]  PDWIS   12.67 [  3.67, 21.67]  DM   20.56  ESS/fold 39
+[fqi_reg] WDR   24.40 [ 20.61, 28.19]  PDWIS   19.15 [ 15.06, 23.24]  DM   22.21  ESS/fold 32
+[fqi_mid] WDR   25.17 [ 13.19, 37.15]  PDWIS   40.49 [  9.13, 71.85]  DM   20.19  ESS/fold 12
+[fqi_mid_parkguard] WDR   23.62 [ 12.82, 34.41]  PDWIS   38.93 [  9.34, 68.52]  DM   18.65  ESS/fold 12
+[fqi_mid_bag3_pess] WDR   16.22 [  8.51, 23.94]  PDWIS   11.17 [  2.04, 20.30]  DM   19.94  ESS/fold 43
+protocol 4-fold cross-fit over 29000 episodes
+logged_policy {'value': -13.625829585862068, 'lo': -14.145614765020603, 'hi': -13.106044406703532}
+simple_rule            WDR  -3.74 gain +9.89 [+6.50,+13.27] PDWIS  -6.00 [-10.8,-1.2] DM  -0.33 ESS 33
+rule_policy            WDR  16.49 gain +30.11 [+28.42,+31.80] PDWIS  14.83 [12.7,16.9] DM  17.02 ESS 8
+fqi_default            WDR  18.92 gain +32.54 [+25.13,+39.95] PDWIS  12.67 [3.7,21.7] DM  20.56 ESS 39
+fqi_reg                WDR  24.40 gain +38.03 [+34.22,+41.84] PDWIS  19.15 [15.1,23.2] DM  22.21 ESS 32
+fqi_mid                WDR  25.17 gain +38.80 [+26.83,+50.77] PDWIS  40.49 [9.1,71.8] DM  20.19 ESS 12
+fqi_mid_parkguard      WDR  23.62 gain +37.24 [+26.47,+48.02] PDWIS  38.93 [9.3,68.5] DM  18.65 ESS 12
+fqi_mid_bag3_pess      WDR  16.22 gain +29.85 [+22.12,+37.58] PDWIS  11.17 [2.0,20.3] DM  19.94 ESS 43

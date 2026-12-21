@@ -1,0 +1,14 @@
+  fold 1/4 done in 299s
+  fold 2/4 done in 214s
+  fold 3/4 done in 213s
+  fold 4/4 done in 216s
+[fqi_reg] WDR   22.73 [ 19.54, 25.92]  PDWIS   19.15 [ 15.06, 23.24]  DM   21.36  ESS/fold 32
+[struct_q] WDR   15.58 [  2.63, 28.54]  PDWIS   10.76 [ -1.27, 22.80]  DM   19.84  ESS/fold 22
+[pooled_q] WDR   21.88 [ 19.26, 24.50]  PDWIS   17.01 [ 13.40, 20.62]  DM   20.65  ESS/fold 54
+[mono_q] WDR   22.37 [ 19.33, 25.41]  PDWIS   17.79 [ 13.75, 21.83]  DM   21.43  ESS/fold 51
+[ens_reg_struct] WDR   14.27 [  5.70, 22.84]  PDWIS   10.50 [  2.26, 18.73]  DM   21.04  ESS/fold 15
+fqi_reg         WDR  22.73 PDWIS  19.15 DM  21.36 | vs fqi_reg: WDR +0.00 [+0.00,+0.00] PDWIS +0.00 [+0.00,+0.00] DM +0.00 ESS 32
+struct_q        WDR  15.58 PDWIS  10.76 DM  19.84 | vs fqi_reg: WDR -7.15 [-20.33,+6.03] PDWIS -8.39 [-20.90,+4.13] DM -1.53 ESS 22
+pooled_q        WDR  21.88 PDWIS  17.01 DM  20.65 | vs fqi_reg: WDR -0.85 [-4.42,+2.72] PDWIS -2.14 [-5.78,+1.51] DM -0.72 ESS 54
+mono_q          WDR  22.37 PDWIS  17.79 DM  21.43 | vs fqi_reg: WDR -0.36 [-3.59,+2.86] PDWIS -1.36 [-4.76,+2.05] DM +0.07 ESS 51
+ens_reg_struct  WDR  14.27 PDWIS  10.50 DM  21.04 | vs fqi_reg: WDR -8.46 [-17.12,+0.20] PDWIS -8.65 [-16.67,-0.63] DM -0.33 ESS 15

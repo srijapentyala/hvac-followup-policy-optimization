@@ -1,0 +1,13 @@
+Loading train + valid logs ...
+  fold 1/4 done in 179s
+  fold 2/4 done in 345s
+  fold 3/4 done in 610s
+  fold 4/4 done in 10242s
+[always_check_in] WDR  -30.93 [-34.93,-26.92]  PDWIS  -26.61 [-32.24,-20.97]  DM  -26.97  ESS/fold 18
+[always_estimate_nudge] WDR  -49.60 [-52.35,-46.86]  PDWIS  -45.50 [-49.12,-41.89]  DM  -45.57  ESS/fold 85
+[always_escalate] WDR  -19.88 [-20.28,-19.48]  PDWIS  -19.97 [-20.61,-19.34]  DM  -19.29  ESS/fold 123
+[simple_rule] WDR   -5.92 [-10.68, -1.16]  PDWIS   -6.00 [-10.81, -1.18]  DM   -1.68  ESS/fold 33
+[behavior_cloning] WDR  -31.77 [-33.44,-30.09]  PDWIS  -31.98 [-33.81,-30.15]  DM  -29.56  ESS/fold 141
+[rule_policy (ours, fallback)] WDR   15.81 [ 13.74, 17.88]  PDWIS   14.83 [ 12.72, 16.94]  DM   14.53  ESS/fold 8
+[fqi_policy (ours, submitted)] WDR   22.73 [ 19.54, 25.92]  PDWIS   19.15 [ 15.06, 23.24]  DM   21.36  ESS/fold 32
+Wrote /Users/deepank/Downloads/hvac_followup_policy_optimization/submission/results/ope_results.md

@@ -1,0 +1,17 @@
+  fold 1/4 done in 4594s
+  fold 2/4 done in 11191s
+  fold 3/4 done in 1017s
+  fold 4/4 done in 353s
+[fqi_reg] WDR   23.20 [ 19.99, 26.42]  PDWIS   19.15 [ 15.06, 23.24]  DM   21.31  ESS/fold 32
+[fqi_xreg] WDR   15.60 [  7.11, 24.10]  PDWIS   13.61 [  5.21, 22.01]  DM   21.61  ESS/fold 11
+[fqi_reg_inter] WDR   13.72 [  6.51, 20.93]  PDWIS    9.94 [  2.35, 17.53]  DM   21.34  ESS/fold 30
+[fqi_xreg_inter] WDR   24.48 [ 13.13, 35.82]  PDWIS   38.70 [ 12.16, 65.24]  DM   21.10  ESS/fold 4
+[fqi_reg_bag5] WDR   17.26 [  8.50, 26.02]  PDWIS   12.63 [  3.31, 21.94]  DM   21.58  ESS/fold 30
+[fqi_reg_trust3] WDR   22.54 [ 19.14, 25.95]  PDWIS   17.91 [ 14.22, 21.60]  DM   20.63  ESS/fold 14
+{'value': -13.625829585862068, 'lo': -14.145614765020603, 'hi': -13.106044406703532}
+fqi_reg          WDR  23.20 PDWIS  19.15 DM  21.31 | vs fqi_reg: WDR +0.00 [+0.00,+0.00] PDWIS +0.00 [+0.00,+0.00] DM +0.00 [+0.00,+0.00] ESS 32
+fqi_xreg         WDR  15.60 PDWIS  13.61 DM  21.61 | vs fqi_reg: WDR -7.60 [-15.52,+0.33] PDWIS -5.54 [-13.03,+1.94] DM +0.30 [+0.25,+0.34] ESS 11
+fqi_reg_inter    WDR  13.72 PDWIS   9.94 DM  21.34 | vs fqi_reg: WDR -9.48 [-16.67,-2.30] PDWIS -9.21 [-16.43,-1.98] DM +0.03 [-0.03,+0.08] ESS 30
+fqi_xreg_inter   WDR  24.48 PDWIS  38.70 DM  21.10 | vs fqi_reg: WDR +1.27 [-9.67,+12.22] PDWIS +19.55 [-7.14,+46.25] DM -0.21 [-0.26,-0.16] ESS 4
+fqi_reg_bag5     WDR  17.26 PDWIS  12.63 DM  21.58 | vs fqi_reg: WDR -5.94 [-14.95,+3.06] PDWIS -6.52 [-15.80,+2.76] DM +0.26 [+0.22,+0.31] ESS 30
+fqi_reg_trust3   WDR  22.54 PDWIS  17.91 DM  20.63 | vs fqi_reg: WDR -0.66 [-4.32,+3.00] PDWIS -1.23 [-4.82,+2.35] DM -0.69 [-0.73,-0.64] ESS 14

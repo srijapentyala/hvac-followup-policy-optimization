@@ -1,0 +1,8 @@
+# Company-provided logs: not redistributed (and >100 MB)
+data/*.jsonl
+
+# Python / OS noise
+__pycache__/
+*.pyc
+.DS_Store
+.venv/

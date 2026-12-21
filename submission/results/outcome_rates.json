@@ -1,0 +1,46 @@
+{
+ "old_policy": {
+  "opt-out": 0.2460689655172414,
+  "sold estimate": 0.056827586206896555,
+  "booked appt": 0.08079310344827587,
+  "membership converted": 0.022068965517241378,
+  "positive review": 0.04482758620689655,
+  "escalated": 0.07510344827586207,
+  "parked": 0.054275862068965515,
+  "messages/episode": 2.769241379310345,
+  "return": -13.625829585862068
+ },
+ "simple_rule": {
+  "opt-out": 0.2247281590419533,
+  "sold estimate": 0.05415610607302857,
+  "booked appt": 0.05894086952165407,
+  "membership converted": 0.13133453605414902,
+  "positive review": 0.05359402737985232,
+  "escalated": 0.06380403991031221,
+  "parked": 0.2421375716668088,
+  "messages/episode": 2.3585913457920653,
+  "return": -5.999095631819557
+ },
+ "rule_policy": {
+  "opt-out": 0.04016727175636472,
+  "sold estimate": 0.09212986040178968,
+  "booked appt": 0.09422423983724806,
+  "membership converted": 0.0786029176790085,
+  "positive review": 0.03898342138350526,
+  "escalated": 0.06758864701851833,
+  "parked": 0.20704845720689913,
+  "messages/episode": 1.233548336735572,
+  "return": 14.83112454906685
+ },
+ "fqi_policy": {
+  "opt-out": 0.02634981954435916,
+  "sold estimate": 0.12433241566656084,
+  "booked appt": 0.12246417396681716,
+  "membership converted": 0.08349695882017498,
+  "positive review": 0.011880221929757495,
+  "escalated": 0.05048709770976767,
+  "parked": 0.0,
+  "messages/episode": 1.5612584609394935,
+  "return": 19.147185799551767
+ }
+}

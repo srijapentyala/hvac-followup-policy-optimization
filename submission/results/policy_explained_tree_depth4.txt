@@ -1,0 +1,43 @@
+|--- relationship_score <= 0.50
+|   |--- customer_signal=none <= 0.50
+|   |   |--- urgency_score <= 0.49
+|   |   |   |--- turn <= 1.50
+|   |   |   |   |--- class: WAIT
+|   |   |   |--- turn >  1.50
+|   |   |   |   |--- class: OFFER_SCHEDULING
+|   |   |--- urgency_score >  0.49
+|   |   |   |--- service_risk_score <= 0.38
+|   |   |   |   |--- class: OFFER_SCHEDULING
+|   |   |   |--- service_risk_score >  0.38
+|   |   |   |   |--- class: WAIT
+|   |--- customer_signal=none >  0.50
+|   |   |--- user_patience <= 1.50
+|   |   |   |--- turn <= 2.50
+|   |   |   |   |--- class: WAIT
+|   |   |   |--- turn >  2.50
+|   |   |   |   |--- class: OFFER_SCHEDULING
+|   |   |--- user_patience >  1.50
+|   |   |   |--- turn <= 2.50
+|   |   |   |   |--- class: ASK_OBJECTION
+|   |   |   |--- turn >  2.50
+|   |   |   |   |--- class: OFFER_SCHEDULING
+|--- relationship_score >  0.50
+|   |--- membership_status=none <= 0.50
+|   |   |--- customer_signal=unhappy <= 0.50
+|   |   |   |--- touch_count <= 1.50
+|   |   |   |   |--- class: MEMBERSHIP_TOUCH
+|   |   |   |--- touch_count >  1.50
+|   |   |   |   |--- class: WAIT
+|   |   |--- customer_signal=unhappy >  0.50
+|   |   |   |--- class: ESCALATE_TO_HUMAN
+|   |--- membership_status=none >  0.50
+|   |   |--- heat=cold <= 0.50
+|   |   |   |--- customer_signal=unhappy <= 0.50
+|   |   |   |   |--- class: WAIT
+|   |   |   |--- customer_signal=unhappy >  0.50
+|   |   |   |   |--- class: ESCALATE_TO_HUMAN
+|   |   |--- heat=cold >  0.50
+|   |   |   |--- estimate_value_ord <= 1.50
+|   |   |   |   |--- class: CHECK_IN
+|   |   |   |--- estimate_value_ord >  1.50
+|   |   |   |   |--- class: WAIT
