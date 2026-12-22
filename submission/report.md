@@ -611,7 +611,7 @@ See `README.md`. `python train.py --include-valid` rebuilds the submitted model
 `python evaluate.py --holdout` the train→valid protocol, and
 `python experiments.py <round>` each experiment round (including `robustness`,
 `rewards`, `outcomes`, `explain`, `calibration` and `tradeoff`), and
-`python make_figures.py` redraws the figures from the archived results. The 30
+`python make_figures.py` redraws the figures from the archived results. The 34
 tests run in a few seconds.
 
 **Tests** (`tests/`): besides policy behaviour and robustness, the estimators are
