@@ -571,11 +571,36 @@ turned off without retraining or touching the model.
 | Health | fallback-path rate, action mix drift, latency, errors | fallback ≈ 0% |
 | Input drift | distributions of the four scores and `track_hint` vs. training (e.g. PSI) | stable; score noise σ = 0.25 costs ~4 pts on DM (3.5) |
 
+**How long until we know?** Two kinds of check, with sample sizes from the
+logs (two-sided α = 0.05, power 0.8; episode-return SD = 44.5; at 5% traffic
+the control arm is 19× larger, so the treated arm is the bottleneck):
+
+| Check | Question | Treated threads needed |
+|---|---|---:|
+| vs. control | Opt-out below control (offline: 2.6% vs 24.6%) | ~6 |
+| vs. control | Return above control by ≥ 10 / ≥ 5 points (offline: +36) | 164 / 655 |
+| vs. offline forecast | Opt-out above the forecast 2.6% by 2 pp / 1 pp | 596 / 2,197 |
+| vs. offline forecast | Sales + bookings below the forecast 24.6% by 4 pp | 877 |
+| vs. offline forecast | Escalations above the forecast 5.0% by 2.5 pp | 674 |
+
+Formulas: vs. control, n_t = (z_α + z_β)² (σ_t² + σ_c²/19) / Δ²; vs. forecast (one-sample),
+n_t = (z_α √(p₀q₀) + z_β √(p₁q₁))² / (p₁ − p₀)², with z_α = 1.96 and z_β = 0.84.
+
+The comparison with control answers "is it better?" and resolves within days,
+because the predicted effect is large. The comparison with **our own offline
+forecast** answers "were the offline estimates right?". That is the real risk
+of a policy learned from old logs, and it takes longer. The forecast checks
+are the ones that gate expansion. At, say, 1,000 new threads a day (50 treated),
+the 2-pp opt-out check needs about two weeks, and the 1-pp check about six.
+
 **Roll back immediately** if any unhappy or safety-flagged customer is not
 escalated, or if the fallback/error rate spikes. **Roll back after a
-pre-registered sequential test** if the opt-out rate exceeds control by a set
-margin (e.g. +1 pp absolute), escalations exceed CSR capacity, or bookings
-plus sales are significantly below control after the planned sample size. If
+pre-registered sequential test** (e.g. O'Brien–Fleming boundaries, looks every
+~200 treated threads) if the opt-out rate rises **2 pp above the offline
+forecast**, escalations exceed CSR capacity, or bookings plus sales fall 4 pp
+below the forecast. A trigger relative to *control* alone (e.g. "+1 pp over
+control") would be far too loose here: control opts out at 24.6%, so the
+policy could be ten times worse than forecast and never trip it. If
 reviews or CSAT drop more than the business accepts, add the minimum-care rule
 rather than roll back. Then expand to 25% and 50% only if the guardrails hold.
 
