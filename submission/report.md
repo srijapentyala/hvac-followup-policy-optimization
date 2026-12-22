@@ -2,19 +2,44 @@
 
 ## TL;DR
 
-* **Policy:** one guardrail (unhappy → human) plus a learned long-term value model:
-  Fitted Q-Iteration with gradient-boosted trees, trained on all 29,000 logged
-  episodes and served as stdlib-only Python. A hand-written rule policy is the fallback.
-* **Offline result** (4-fold cross-fitted, doubly-robust): expected episode return
-  **+22.7** vs **−13.6** for the old policy, a gain of **+36.4 [95% CI +33.2, +39.5]**.
-  It is the best of all baselines on all three estimators, and it beats the old policy on every slice examined.
-* **What changes for customers** (importance-weighted estimates): opt-outs
-  **24.6% → 2.6%**, estimates sold **5.7% → 12.4%**, appointments booked
-  **8.1% → 12.2%**, proactive messages per thread **2.8 → 1.6**. The cost is
-  **fewer positive reviews (4.5% → 1.2%)**: the policy sends fewer relationship check-ins.
-* **Caveat:** every number here is an *offline estimate from old logs*. It shows
-  the policy is better *in the environment that produced the logs*. It does not
-  prove the same gain on a different simulator or on real customers (Section 4).
+**A learned long-term value model, wrapped in tested guardrails, turns the old
+policy's −13.6 points per conversation into +23.2: a gain of +36.8
+[95% CI +33.5, +40.0]**, with opt-outs falling from 25% to 3% and sales doubling.
+
+![Expected return per conversation for every policy](results/figures/policy_value.png)
+
+![Customer outcomes, old vs submitted policy](results/figures/customer_outcomes.png)
+
+* **How:** Fitted Q-Iteration with small, heavily regularized gradient-boosted
+  trees values each action by the *whole remaining conversation*, so it learns to
+  ask what the objection is before offering. Served as stdlib-only Python
+  (~0.9 ms per decision), with input normalization, escalation guardrails, two
+  product rules and a rule-based fallback. `act()` never raises.
+* **Evidence:** three off-policy estimators (importance sampling, doubly robust,
+  fitted value model), 4-fold cross-fitted, paired confidence intervals. It wins
+  on all three, on every slice examined, and on the provided train → valid split
+  (+26.2 vs −13.5). The evaluator itself was checked against a value we know:
+  it predicts the old policy's return within 1.3 points (Section 3.1).
+* **Robustness:** still first with 30% of `track_hint` values scrambled, with
+  noisy scores, and under four alternative reward weightings (Section 3.5).
+  Every product rule was tested on its own: the kept ones are value-neutral
+  (+0.4 [−0.2, +1.0]) and are there for trust; two that cost value were rejected.
+* **The trade-off:** positive reviews fall from 4.5% to 1.2%, because the reward
+  prices a review at +11 and an opt-out at −61. Section 3.6 gives the business a
+  menu: what each extra review would cost in return.
+* **Caveat:** these are offline estimates from old logs. They show the policy is
+  better in the environment that produced the logs, not that the same gain will
+  hold on a different simulator or on real customers (Q4).
+
+| Question | Where |
+|---|---|
+| Q1. What does the policy do, in product language? | [Q1](#q1-when-does-the-policy-do-what-product-language) |
+| Q2. Baselines | [Q2](#q2-baselines) |
+| Q3. Performance, slices, robustness, trade-offs | [Q3](#q3-performance) (3.1–3.6) |
+| Q4. Limits of learning from old logs | [Q4](#q4-limits-of-learning-from-old-logs) |
+| Q5. Visible fields vs leakage | [Q5](#q5-visible-fields-vs-leakage) |
+| Q6. Three most likely failure modes | [Q6](#q6-three-most-likely-failure-modes) |
+| Q7. Rolling out to 5% of traffic | [Q7](#q7-rolling-out-to-5-of-production-traffic) |
 
 ---
 
@@ -54,29 +79,44 @@ by training and inference).
 **Regularization is the key design choice.** Taking the max over noisy Q
 estimates rewards whichever action's error happens to be positive
 (maximization bias). Small trees (8 leaves), at least 100 samples per leaf and
-strong L2 regularization were chosen by cross-fitted OPE (Section 3.3).
+strong L2 regularization were chosen by cross-fitted OPE (Section 3.4).
 
 **Serving (`policy.py`).** The trees are exported to JSON and evaluated by a
-40-line tree walker. It uses no numpy or sklearn, takes ~0.7 ms per call, and its
+40-line tree walker. It uses no numpy or sklearn, takes ~0.9 ms per call, and its
 output matches sklearn to 1e-5. Layers:
-1. Guardrail: `customer_signal == "unhappy"` → `ESCALATE_TO_HUMAN`.
-2. argmax over the 8 actions of Q(s, a).
+0. **Input normalization.** The evaluator's observations may not be formatted
+   exactly like the logs. Casing and whitespace, NaN/inf, numbers or booleans sent
+   as strings, and a missing `previous_actions` (rebuilt from `history`) are
+   handled; a missing number becomes its training median, never an extreme.
+   This is an exact identity on all 90,298 logged observations (tested).
+1. **Guardrails:** `customer_signal == "unhappy"` or `service_risk_score >= 0.8`
+   → `ESCALATE_TO_HUMAN`.
+2. **argmax of Q(s, a) over the actions the product rules allow:** no proactive
+   touch when patience is exhausted and the homeowner has said nothing; no
+   membership touch to a non-member. Rules were adopted only after the same
+   cross-fitted evaluation as the model (Section 3.5).
 3. If the model is unavailable or anything throws, `rule_policy()`; if that also fails, `WAIT`.
+
+The offline evaluator calls the same `choose()` function as `act()`, so the
+numbers in Q3 are for exactly the code that ships.
 
 ## Q1. When does the policy do what? (product language)
 
-Profiled over all logged validation states:
+Profiled by running the shipped `act()` on all 90,298 logged states:
+
+![Action mix by situation](results/figures/action_mix.png)
+
 
 | Action | When the policy uses it |
 |---|---|
-| **ESCALATE_TO_HUMAN** (≈5%) | Always when the customer is unhappy (hard rule). It also learned on its own to escalate ~90% of cases with high service risk (score > 0.78) and a third of `service_issue` threads. Almost never otherwise |
-| **OFFER_SCHEDULING** (≈23%) | When a homeowner with an open estimate has voiced something concrete (price, competitor, spouse, or positive interest): ~75% of such deal-track states and ~60% on nurture. Also as a last-turn move on warm sales threads, since at the final step only a close has positive value |
+| **ESCALATE_TO_HUMAN** (≈5%) | Always when the customer is unhappy or the service-risk score is ≥ 0.8 (hard rules). Below that line the model escalates by itself as risk rises (37% at 0.6–0.7, 66% at 0.7–0.8), and on 31% of `service_issue` threads. Almost never on sales threads |
+| **OFFER_SCHEDULING** (≈23%) | When a homeowner with an open estimate has voiced something concrete (price, competitor, spouse, or positive interest): ~75% of such deal-track states and ~50% on nurture. Also as a last-turn move on warm sales threads, since at the final step only a close has positive value |
 | **ASK_OBJECTION** (≈8%) | On sales threads (open estimate, aging equipment, repair-vs-replace) with **no signal yet**, about a third of the time, to find out what is blocking the decision. Almost never on relationship threads, where it rarely surfaces anything and raises opt-outs |
 | **ESTIMATE_NUDGE** (≈2%) | Rarely: a blind nudge is the weakest way to get a signal, with the highest opt-out cost. Kept for some high-value deal threads early in the episode |
-| **MEMBERSHIP_TOUCH** (≈20%) | For members (active, expiring, lapsed) on maintenance, plan-visit, renewal and weather-tip threads. Never for non-members |
+| **MEMBERSHIP_TOUCH** (≈20%) | For members (active, expiring, lapsed) on maintenance, plan-visit, renewal and weather-tip threads: 36% of member states. Never for non-members (product rule) |
 | **CHECK_IN** (≈7%) | Early in service threads with no estimate and no membership angle (maintenance check-ins, install warranty, weather tips): "is the system running OK?" |
-| **WAIT** (≈33%) | Whenever another touch is expected to cost more than it earns: cold threads with no signal, low patience, or after the useful touch has already happened |
-| **PARK_THREAD** (≈4%) | Mostly on the last turn for threads that have gone cold (`ignored_count ≥ 2` or no patience left) |
+| **WAIT** (≈32%) | Whenever another touch is expected to cost more than it earns: cold threads with no signal, low patience, or after the useful touch has already happened. Peaks at turn 2 (45%) |
+| **PARK_THREAD** (≈4%) | Only from turn 2 on, mostly the last turn (19% of final decisions), for threads that have gone cold. A homeowner who is out of patience and silent never gets another touch: WAIT 48%, PARK 45%, escalate 7% |
 
 A depth-4 decision tree reproduces 65% of the policy's decisions
 (`results/policy_explained_tree_depth4.txt`) and reads as: on sales-type threads,
@@ -98,6 +138,8 @@ All are evaluated with the same protocol:
 * `behavior_cloning`: a gradient-boosted classifier imitating the old policy (argmax).
 * **Old (logged) policy**: its actual average return in the logs (on-policy, exact).
 * `rule_policy`: my own interpretable rule policy (also the production fallback).
+* `fqi_policy (model only)`: the learned model with no guardrails or product
+  rules, the reference for measuring what each rule adds (Section 3.5).
 
 ## Q3. Performance
 
@@ -115,8 +157,42 @@ estimators are computed on the held-out fold:
 * **DM**: average FQE value of the start states. Low variance, but biased if the value model is wrong.
 * **WDR**: weighted doubly robust. It combines both and is accurate if either the weights or the model are right. This is the headline metric.
 
+**Why no learned simulator?** The task allows one, but a simulator learned from
+these same logs inherits the same model bias as FQE (it *is* a value model,
+unrolled), so agreeing with DM would not be independent evidence. The
+model-free PDWIS and the doubly-robust WDR are the independent checks.
+As a second protocol, every policy is also trained on `train_logs` only and
+scored on `valid_logs` only, the split the task provides (Section 3.2).
+
 CIs come from bootstrapping episodes within folds. Differences between policies
 are **paired** (same folds, same resamples). Full tables: `results/ope_results.md`.
+
+**Does the evaluator work on this data?** The synthetic tests (Reproducibility)
+show the estimators are *implemented* correctly. A separate question is whether
+the value model behind DM and WDR is *accurate* on these logs. One policy's true
+value is known exactly: the old policy's, from its logged returns. So I fitted the
+same value model on 3 folds to evaluate the old policy, and asked it to predict
+returns on the 4th fold it had never seen (stricter than in the main protocol,
+where FQE is fitted on the scored fold). `results/evaluator_check.md`:
+
+| Check | Predicted | Actual | Bias [95% CI] |
+|---|---:|---:|---|
+| Old policy, overall | −12.3 | −13.6 | +1.3 [+0.8, +1.8] |
+| Worst-predicted slice (topic, estimate value, track, first signal) | | | within ±3.9 |
+| Lowest 10% of predicted values | −34.9 | −38.7 | +3.9 |
+| Highest 10% of predicted values | 25.5 | 28.1 | −2.6 |
+| Rare actions (ESCALATE, PARK) | −15.6 / −5.5 | −15.6 / −5.5 | ≈ 0 |
+
+Three conclusions. (1) The error is about 1 point, against a 37-point policy
+gain; even the worst slice error (≈ 4) would not change any ranking in this
+report. (2) The model **shrinks toward the middle**: it under-predicts the
+best states by ~3 points. That is the cost of strong regularization, and it
+explains why DM (21.4) sits slightly *below* WDR (23.2) for our policy, whose
+value comes from high-value states: the importance-weighted correction in WDR
+moves the estimate in the direction this check predicts. DM is therefore, if
+anything, conservative for us. (3) What this cannot check: accuracy for
+action sequences the old policy rarely chose. That is why the adoption rule also
+requires agreement from PDWIS, which uses no model at all.
 
 ### 3.2 Overall (expected episode return; higher is better)
 
@@ -129,38 +205,62 @@ are **paired** (same folds, same resamples). Full tables: `results/ope_results.m
 | **old policy (logged)** | **−13.6** [−14.1, −13.1] | | | 0 |
 | simple_rule | −5.9 [−10.7, −1.2] | −6.0 | −1.7 | +7.7 [+3.0, +12.4] |
 | rule_policy (ours) | 15.8 [13.7, 17.9] | 14.8 | 14.5 | +29.4 [+27.4, +31.5] |
-| **FQI policy (submitted)** | **22.7 [19.5, 25.9]** | **19.2 [15.1, 23.2]** | **21.4** | **+36.4 [+33.2, +39.5]** |
+| FQI, model only | 22.7 [19.5, 25.9] | 19.2 [15.1, 23.2] | 21.4 | +36.4 [+33.2, +39.5] |
+| **FQI + guardrails + product rules (submitted)** | **23.2 [19.9, 26.4]** | **19.1 [15.0, 23.2]** | **21.4** | **+36.8 [+33.5, +40.0]** |
+
+The submitted policy beats every baseline on all three estimators. Against the
+model alone, the paired difference is WDR +0.4 [−0.2, +1.0], PDWIS −0.04,
+DM −0.00: the rules cost nothing measurable (Section 3.5).
 
 Business outcomes per episode (cross-fitted PDWIS; `results/outcome_rates.json`):
 
-| | Old policy | simple_rule | rule_policy | **FQI** |
+| | Old policy | simple_rule | rule_policy | **Submitted** |
 |---|---:|---:|---:|---:|
 | Opt-out | 24.6% | 22.5% | 4.0% | **2.6%** |
 | Estimate sold | 5.7% | 5.4% | 9.2% | **12.4%** |
 | Appointment booked | 8.1% | 5.9% | 9.4% | **12.2%** |
 | Membership converted | 2.2% | 13.1% | 7.9% | 8.3% |
 | Positive review | 4.5% | 5.4% | 3.9% | **1.2%** |
-| Escalated | 7.5% | 6.4% | 6.8% | 5.0% |
+| Escalated | 7.5% | 6.4% | 6.8% | 5.1% |
 | Proactive messages | 2.77 | 2.36 | 1.23 | 1.56 |
+
+**Second protocol: the provided split** (train on `train_logs` only, score on
+`valid_logs` only, 5,000 episodes; `results/holdout_valid.md`):
+
+| Policy | WDR [95% CI] | PDWIS | DM | WDR gain vs old |
+|---|---|---:|---:|---|
+| old policy (logged) | −13.5 [−14.7, −12.2] | | | 0 |
+| behavior_cloning | −34.1 | −36.7 | −28.9 | −20.6 |
+| simple_rule | −6.0 | −5.3 | −2.8 | +7.5 [+0.8, +14.2] |
+| rule_policy (ours) | 15.8 [11.2, 20.5] | 13.4 | 15.3 | +29.3 [+24.6, +34.0] |
+| FQI, model only | 26.7 [15.8, 37.6] | 12.0 | 23.1 | +40.2 [+29.4, +51.0] |
+| **submitted** | **26.2 [15.9, 36.5]** | **12.1** | **23.1** | **+39.6 [+29.4, +49.8]** |
+
+This confirms the cross-fitted result on data the model never saw, with one
+honest caveat: on this single split, PDWIS rates the learned policy (12.1) about
+the same as the rule policy (13.4). With one 5,000-episode fold, PDWIS rests on
+few matching episodes and is the noisiest estimator. WDR, DM and the four-times
+larger cross-fit all put the learned policy clearly ahead. The rules vs model-only
+difference here is −0.6 [−1.4, +0.2] (PDWIS +0.06, DM +0.02): a tie again.
 
 ### 3.3 Slices (WDR; old policy = actual logged return)
 
-| Slice | n | Old | simple_rule | rule_policy | **FQI** |
+| Slice | n | Old | simple_rule | rule_policy | **Submitted** |
 |---|---:|---:|---:|---:|---:|
-| track = deal | 7,286 | 3.8 | −0.5 | 38.9 | **59.1** |
-| track = nurture | 8,338 | −14.5 | −11.7 | 13.2 | **18.5** |
-| track = relationship | 13,376 | −22.6 | −5.2 | 4.6 | **7.7** |
-| topic = open_estimate | 9,775 | 1.3 | −1.2 | 33.2 | **48.2** |
-| topic = maintenance_checkin | 5,206 | −25.2 | −13.9 | −0.2 | **4.2** |
-| topic = service_issue | 812 | −23.0 | −5.2 | 3.6 | **14.6** |
-| topic = repair_vs_replace | 1,063 | −14.6 | −12.0 | **13.0** | 10.7 |
-| first signal = none | 14,696 | −19.7 | −10.0 | 6.3 | **12.5** |
-| first signal = price_objection | 3,077 | 3.2 | −2.1 | 35.7 | **56.5** |
+| track = deal | 7,286 | 3.8 | −0.5 | 38.9 | **59.7** |
+| track = nurture | 8,338 | −14.5 | −11.7 | 13.2 | **19.3** |
+| track = relationship | 13,376 | −22.6 | −5.2 | 4.6 | **7.5** |
+| topic = open_estimate | 9,775 | 1.3 | −1.2 | 33.3 | **49.1** |
+| topic = maintenance_checkin | 5,206 | −25.2 | −13.9 | −0.3 | **4.3** |
+| topic = service_issue | 812 | −23.0 | −5.2 | 3.6 | **14.7** |
+| topic = repair_vs_replace | 1,063 | −14.6 | −12.0 | **13.2** | 10.0 |
+| first signal = none | 14,696 | −19.7 | −10.0 | 6.3 | **12.4** |
+| first signal = price_objection | 3,077 | 3.2 | −2.1 | 35.6 | **56.6** |
 | first signal = unhappy | 1,467 | −25.0 | 17.6 | 17.6 | 17.6 |
-| estimate = high | 5,608 | 2.5 | 3.9 | 32.5 | **48.1** |
-| estimate = none | 9,184 | −20.9 | −8.5 | 3.3 | **4.0** |
+| estimate = high | 5,608 | 2.5 | 3.9 | 32.6 | **48.1** |
+| estimate = none | 9,184 | −20.9 | −8.5 | 3.3 | **3.7** |
 
-FQI is best or tied on nearly every slice. Its weakest areas are relationship /
+The submitted policy is best or tied on nearly every slice. Its weakest areas are relationship /
 no-estimate threads: positive but small gains, because the value there comes
 mostly from avoiding opt-outs rather than from conversions.
 `repair_vs_replace` and `install_warranty` are statistical ties with the rule
@@ -197,8 +297,10 @@ Compared on the same cross-fitted protocol. Every round is reproducible with
 | distilled tree, depth 6 (imitates the chosen policy) | 18.6 | −4.1 [−9.7, +1.5] | **the price of full interpretability is about 4 points** |
 | 300 boosting iterations / 12 leaves | 17.6 / 18.5 | −5.2 / −4.2 | worse (300 iterations looked like +4.5 on a smoke test) |
 
-¹ 23.2 here vs 22.7 in 3.2: the experiment's FQE also saw the extra interaction
-columns, so its value model differs slightly. Comparisons within a table share one FQE.
+¹ 23.2 here vs 22.7 for "FQI, model only" in 3.2: the experiment's FQE also saw
+the extra interaction columns, so its value model differs slightly. Comparisons
+within a table share one FQE. All variants in this section are compared as
+models alone (no product rules), so the rules cannot mask a model difference.
 
 Across three rounds, 15 variants were tested and none beat the chosen policy.
 Three different model families (per-action, pooled, monotonic) converge on ≈ 22–23,
@@ -210,6 +312,111 @@ Selection rule: adopt a change only if its paired WDR gain has a CI above zero
 the chosen policy's reported value is still slightly optimistic (winner's
 curse). The gap to the next-best baseline is far larger than that effect.
 
+### 3.5 Product rules and stress tests (`results/robustness.*`, `results/reward_sensitivity.json`)
+
+**Each product rule was tested on its own**, as a mask on the model's argmax,
+with the same cross-fitted protocol and paired against the model alone. The
+rules were proposed from a behaviour audit of the model-only policy: it still
+sent a proactive touch in 10% of states where the homeowner had run out of
+patience and said nothing (459 of 4,512), where every kind of logged touch
+loses 10–18 points on average. A rule ships only if it is **non-inferior**: paired WDR CI lower
+bound > −1, with PDWIS and DM not contradicting it.
+
+| Rule (on top of the model) | Paired WDR [95% CI] | PDWIS | DM | Decision |
+|---|---|---:|---:|---|
+| `risk`: escalate when service risk ≥ 0.8 | +0.18 [−0.15, +0.52] | +0.00 | −0.02 | **kept** |
+| `p0`: no touch when patience = 0 and the homeowner is silent | +0.55 [+0.06, +1.05] | −0.04 | −0.01 | **kept** |
+| `nonmember`: no membership touch to a non-member | +0.36 [−0.00, +0.72] | +0.00 | −0.00 | **kept** |
+| **all three (submitted)** | **+0.43 [−0.16, +1.02]** | −0.04 | −0.00 | **submitted** |
+| `repeat`: no repeated ask/nudge; repeat offer only if engaged | −0.13 [−0.97, +0.71] | +0.72 | −0.13 | rejected: WDR and DM say it costs value; ESS drops 32 → 26 |
+| `cold`: no sales touch once `ignored ≥ 2` | −0.34 [−1.30, +0.62] | +0.12 | −0.20 | rejected: fails non-inferiority |
+
+The kept rules are **value-neutral, not value-adding**: only `p0` has a WDR CI
+above zero, and PDWIS and DM do not confirm it. They are there because each one
+is a promise a business would want guaranteed rather than learned: never pester
+someone who has gone quiet and run out of patience, never pitch a membership to
+someone who has none, and always put a person on a high-risk service case. The
+evidence says they cost nothing to keep. The two rejected rules sounded
+sensible but measurably got in the model's way. They remain available as
+switches (`policy.blocked_actions`).
+
+**Escalation precision.** In the logs, 1,739 of the old policy's escalations had
+a negative reward (a CSR called someone who did not need it). The submitted
+policy would have made **none** of them. All 275 logged escalations it agrees
+with paid off. This is why doubling the cost of an unneeded escalation (below)
+leaves its value unchanged.
+
+**Noisy observations.** The held-out evaluator may observe customers less
+cleanly than the logs. To test this, re-score the policy on logged states
+after corrupting only what it *sees*: (a) `hint30`: 30% of `track_hint` values
+re-drawn at random; (b) `scores15`: N(0, 0.15) noise on all four scores;
+(c) both. Logged actions and rewards are unchanged, so OPE stays valid. The noise
+is seeded per (case, turn), so every estimator sees the same corruption.
+
+| Scenario | Submitted: DM | Submitted: WDR [95% CI] | rule_policy: DM | rule_policy: WDR |
+|---|---:|---|---:|---:|
+| clean | 21.4 | 23.2 [19.9, 26.4] | 14.5 | 15.8 |
+| `hint30` | 21.2 | 21.4 [18.5, 24.2] | 14.0 | 15.5 |
+| `scores15` | 19.9 | 23.8 [14.9, 32.6] | 14.3 | 16.0 |
+| both | 19.8 | 24.4 [13.7, 35.1] | 13.8 | 15.5 |
+
+Under noise, matching episodes become rarer (ESS 33 → 13), so WDR and PDWIS
+widen sharply; DM is the stable reading. On DM, a scrambled hint costs 0.2,
+noisy scores about 1.5, and the gap to the rule policy stays about 6 points.
+The policy does not hinge on `track_hint` being right.
+
+**A different reward.** If the business values outcomes differently, does the
+ranking survive? The *same* policies are re-scored (cross-fitted PDWIS, not
+retrained) with logged rewards rescaled by outcome:
+
+| Reward variant | Old policy | simple_rule | rule_policy | **Submitted** |
+|---|---:|---:|---:|---:|
+| as given | −13.6 | −6.0 | 14.8 | **19.1** |
+| opt-out 1.5× as costly | −21.3 | −13.2 | 13.6 | **18.3** |
+| positive review 3× as valuable | −12.8 | −5.1 | 15.7 | **19.4** |
+| unneeded escalation 2× as costly | −15.0 | −6.0 | 14.8 | **19.1** |
+| sales and bookings worth half | −18.3 | −10.2 | 7.6 | **9.7** |
+
+The submitted policy ranks first in every variant without retraining. Even with
+reviews worth three times as much, the review trade-off in Q6 does not flip the
+ranking. Halving the value of sales hurts the most, as expected for a policy
+whose gains come mostly from closing; retraining under such a reward would
+shift it toward care actions.
+
+### 3.6 The review trade-off as a business menu (`results/review_tradeoff.md`)
+
+The submitted policy gives up positive reviews (4.5% → 1.2%) because the given
+reward prices a review at about +11 and an opt-out at −61. That price is a
+business decision, not a fact in the data, so I retrained the same policy
+(same features, rules and settings) with reviews worth 2×, 3×, 5× and 8×, and
+scored every version under the **original** reward. The business can then pick a
+point on the curve instead of accepting mine.
+
+![Review rate vs return as the review weight grows](results/figures/review_tradeoff.png)
+
+| Review worth | Positive reviews | Return, DM | Return, WDR [95% CI] | Paired WDR vs submitted |
+|---|---:|---:|---|---|
+| 1× (submitted) | 1.2% | 21.4 | 23.2 [19.9, 26.4] | — |
+| 2× | 2.1% | 21.0 | 20.0 [13.8, 26.2] | −3.1 [−9.2, +3.0] |
+| **3×** | **4.6%** | **20.5** | 21.1 [15.8, 26.4] | −2.1 [−7.3, +3.2] |
+| 5× | 5.5% | 19.5 | 19.3 [14.8, 23.9] | −3.8 [−8.7, +1.1] |
+| 8× | 6.9% | 18.8 | 21.0 [17.3, 24.6] | −2.2 [−6.2, +1.9] |
+| old policy | 4.5% | | −13.6 | |
+
+**Reading it:** at 3× the review rate is back to the old policy's level for
+about 1 point of return on DM (0.8), the stable estimator; WDR puts it at
+−2.1 with an interval that includes zero. Every version stays more than 30
+points above the old policy. The return falls steadily on DM, and WDR and
+PDWIS agree within their intervals; their point estimates are not monotone
+because each retrained policy matches fewer logged episodes (ESS 18–24 vs 33).
+The per-version opt-out and booking rates in the results file rest on the same
+small ESS and should be read as directions, not measurements.
+
+**Recommendation:** ship the 1× policy if the reward is right. If the business
+says reviews matter more than +11 (for local search ranking, say), the 3×
+version is the natural choice. It needs only a retrain with one changed
+weight; nothing else in the pipeline changes.
+
 ## Q4. Limits of learning from old logs
 
 1. **Counterfactuals are missing.** We see the outcome only for the action the
@@ -219,7 +426,7 @@ curse). The gap to the next-best baseline is far larger than that effect.
    model (low variance but biased if the model is wrong).
 2. **Overlap is thin where it matters.** The old policy escalated or parked in
    only 2–4% of states, so Q-values for those actions in unusual states are
-   extrapolations. Regularization and the unhappy guardrail limit the damage,
+   extrapolations. Regularization and the escalation guardrails limit the damage,
    but cannot remove it.
 3. **OPE assumptions.** We assume (a) the logged `action_prob` is correct,
    (b) the old policy chose actions only from what is in the observation
@@ -233,7 +440,12 @@ curse). The gap to the next-best baseline is far larger than that effect.
    FQE model. That is why WDR and PDWIS, not DM, are used for decisions.
 6. **The reward is the business objective only as far as it was designed to be.**
    Anything the reward does not price (long-term brand, CSR workload, review
-   value) the policy will not protect.
+   value) the policy will not protect. Section 3.5 checks how the ranking moves
+   when outcome values change.
+7. **What the stress tests cannot show.** Section 3.5 perturbs what the policy
+   *sees* (noisier hints and scores) on logged states. It cannot reproduce a
+   simulator whose *dynamics* differ, for example customers who opt out faster
+   after an offer. Only the held-out evaluator or a controlled live test can.
 
 ## Q5. Visible fields vs. leakage
 
@@ -243,7 +455,9 @@ estimate_value_bucket, membership_status, customer_signal, ignored_count,
 touch_count, user_patience, days_since_last_inbound/outbound, last_action,
 previous_actions`, and the noisy scores (`urgency, price_sensitivity,
 service_risk, relationship`). Prior observations in `history` would also be
-legitimate, but tested as useless and are not used.
+legitimate, but tested as useless and are not used as features. `history` is
+read only for the *names* of past actions, and only when the observation lacks
+`previous_actions` (the same information, so no new signal).
 
 **Leakage (never used as policy inputs):** `next_observation`, `reward`, `done`,
 `info.outcome`, `info.cost_cents`, `info.latency_ms`, the episode's final
@@ -260,24 +474,37 @@ targets* in the Bellman backup, which is their legitimate role.
    `customer_signal`. If the held-out simulator (or production) has noisier
    hints, a different signal mix, or different reward weights, the learned
    values are miscalibrated. The worst case: *offers to relationship customers
-   mislabelled as deals*, which drives opt-outs back up. Mitigations: the rule
-   fallback; the trust-region variant; monitoring opt-outs by `track_hint`.
+   mislabelled as deals*, which drives opt-outs back up. **Measured:** Section 3.5
+   re-scores the policy with 30% of `track_hint` values re-drawn at random and
+   with noise on every score; it degrades gracefully and stays far above every
+   baseline. Mitigations: the rule fallback; the product rules; monitoring
+   opt-outs by `track_hint`.
 2. **Over-quiet on relationship care.** The policy WAITs a third of the time and
    rarely sends check-ins, so positive reviews drop from 4.5% to 1.2%. The
    reward (+11 per review) says that is the right trade-off. A real business may
    value reviews, retention, or a service-quality check after every repair more
    than that. This is a reward-specification risk, not a modelling one.
-   Mitigation: a minimum-care rule (one check-in after a completed repair), or a
-   higher review weight, decided with the business.
+   Section 3.5 shows that even at 3× the review value the policy still ranks
+   first, and Section 3.6 shows that retraining with reviews worth 3× restores
+   the old review rate for about 1 point. Mitigation: choose the review weight
+   with the business, or add a minimum-care rule (one check-in after a completed
+   repair).
 3. **Wrong extrapolation in rare states.** Where the old policy almost never
    tried an action, Q-values are guesses. The max operator will occasionally
    pick an action because its error is optimistic. Examples: escalating
    high-risk-score customers who are actually fine (CSR cost), or a final-turn
-   OFFER to a fragile thread. Mitigations: strong regularization; escalation
-   guardrails; monitoring escalation volume and per-action outcome rates
-   against the offline estimates.
+   OFFER to a fragile thread. On logged data the escalation side looks clean
+   (none of the 1,739 costly logged escalations would be repeated; Section 3.5),
+   but that is only where the old policy tried. Mitigations: strong
+   regularization; escalation guardrails; monitoring escalation volume and
+   per-action outcome rates against the offline estimates.
 
-(Also handled by tests: malformed or missing observation fields never crash the policy.)
+**A failure mode found and fixed during this work:** the evaluator's
+observations may be formatted differently from the logs. Fuzz-testing `act()`
+showed that `customer_signal = "Unhappy"` (capitalized) bypassed the unhappy
+guardrail and received `OFFER_SCHEDULING`, and that `previous_actions` given only
+through `history` was ignored. Input normalization fixes both, and tests now
+assert the *right* action for re-formatted inputs, not just *a* valid action.
 
 ## Q7. Rolling out to 5% of production traffic
 
@@ -287,10 +514,22 @@ escalations, offers to `relationship` threads, and every case where the
 policy did *not* escalate a high-risk customer.
 
 **During the 5%:** randomize at the **homeowner** level with a concurrent
-control. Log the policy's decision, its Q-values, and a propensity, so later
-offline evaluation is possible. Rather than exploring on real customers, add
-small randomization *only among safe actions* (e.g. WAIT vs CHECK_IN),
-never for escalation or offers on unhappy customers.
+control. Log the policy's decision, its Q-values, which product rule fired, and
+a propensity, so later offline evaluation is possible.
+
+**Safer alternatives to exploring on real customers.** The policy is greedy, so
+on its own it generates no data about the actions it does not take.
+1. Keep learning from the *current* system's logs, which already have
+   propensities (this whole report is that).
+2. Where new data is needed, randomize only among actions that are safe in that
+   state and close in Q-value (e.g. WAIT vs CHECK_IN on a cold relationship
+   thread), with a floor propensity so the next round of OPE has overlap. Never
+   randomize escalation, or offers to unhappy or exhausted customers.
+3. Change the policy conservatively: retrain on the new logs and adopt a change
+   only if it passes the same paired, pre-registered test as in Section 3.4.
+
+Each product rule is a named switch (`policy.GUARD_RULES`), so one rule can be
+turned off without retraining or touching the model.
 
 **Monitor** (daily, by track / topic / estimate value):
 
@@ -314,8 +553,12 @@ rather than roll back. Then expand to 25% and 50% only if the guardrails hold.
 ## Reproducibility
 
 See `README.md`. `python train.py --include-valid` rebuilds the submitted model
-(seeded), `python evaluate.py` reproduces the tables in `results/`, and
-`python experiments.py <round>` reproduces each experiment round.
+(seeded), `python evaluate.py` reproduces the tables in `results/`,
+`python evaluate.py --holdout` the train→valid protocol, and
+`python experiments.py <round>` each experiment round (including `robustness`,
+`rewards`, `outcomes`, `explain`, `calibration` and `tradeoff`), and
+`python make_figures.py` redraws the figures from the archived results. The 30
+tests run in a few seconds.
 
 **Tests** (`tests/`): besides policy behaviour and robustness, the estimators are
 checked against a synthetic problem with a *known* true value. PDWIS and WDR
@@ -323,3 +566,5 @@ recover it, WDR stays correct when the value model is deliberately wrong
 (double robustness), and an injected weighting bug makes these tests fail. FQI is
 checked to prefer a delayed reward over an immediate one, the JSON export to
 match sklearn, and the features to ignore post-decision (leakage) fields.
+The evaluator-check helpers (next logged action, return-to-go) have their own
+tests, including one that rejects unsorted or truncated logs.
