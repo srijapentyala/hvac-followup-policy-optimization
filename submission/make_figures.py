@@ -182,7 +182,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for fn in (fig_policy_value, fig_outcomes, fig_action_mix, fig_tradeoff):
         fn()
-    print(f"Wrote figures to {OUT}")
+    print(f"Wrote figures to {OUT.relative_to(HERE)}")
 
 
 if __name__ == "__main__":

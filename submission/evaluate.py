@@ -39,6 +39,14 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+
+
+def _rel(path: Path) -> str:
+    """Path relative to submission/ for logs (no machine-specific absolute paths)."""
+    try:
+        return str(Path(path).resolve().relative_to(HERE))
+    except ValueError:
+        return str(path)
 sys.path.insert(0, str(HERE))
 sys.path.append(str(HERE.parent / "starter"))  # for baselines.py only
 import baselines as B  # noqa: E402
@@ -435,7 +443,7 @@ def main() -> None:
     with (out / f"{stem}.json").open("w") as fh:
         json.dump(results, fh, indent=2)
     write_markdown(results, out / f"{stem}.md")
-    print(f"Wrote {out / (stem + '.md')}")
+    print(f"Wrote {_rel(out / (stem + '.md'))}")
 
 
 if __name__ == "__main__":

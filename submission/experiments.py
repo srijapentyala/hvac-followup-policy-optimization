@@ -855,7 +855,7 @@ def main() -> None:
         return
     with (out_dir / f"{name}.json").open("w") as fh:
         json.dump(results, fh, indent=1)
-    print(f"Wrote {out_dir / (name + '.json')}")
+    print(f"Wrote {E._rel(out_dir / (name + '.json'))}")
 
 
 if __name__ == "__main__":
