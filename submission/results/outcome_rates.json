@@ -42,5 +42,16 @@
   "parked": 0.0,
   "messages/episode": 1.5612584609394935,
   "return": 19.147185799551767
+ },
+ "fqi_guarded": {
+  "opt-out": 0.026248381868280348,
+  "sold estimate": 0.12402822039503562,
+  "booked appt": 0.1219522629236956,
+  "membership converted": 0.0832196583587492,
+  "positive review": 0.011745261487425048,
+  "escalated": 0.05133210393406107,
+  "parked": 0.0,
+  "messages/episode": 1.5564746224883261,
+  "return": 19.11033800231704
  }
 }

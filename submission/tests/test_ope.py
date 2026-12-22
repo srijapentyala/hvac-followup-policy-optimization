@@ -122,5 +122,30 @@ class TestOffPolicyEstimators(unittest.TestCase):
         self.assertAlmostEqual(half[1], self.truth, delta=0.4)
 
 
+@unittest.skipUnless(HAVE_NUMPY, "numpy required")
+class TestEvaluatorCheckHelpers(unittest.TestCase):
+    """The evaluator check backs up from the NEXT logged action and compares to return-to-go."""
+
+    def setUp(self):
+        import experiments as X
+        self.X = X
+        # episode 7: 3 steps; episode 9: 1 step; episode 12: 2 steps
+        self.logs = SyntheticLogs(np.array([7, 7, 7, 9, 12, 12]), np.array([0, 1, 2, 0, 0, 1]),
+                                  np.array([1, 4, 6, 2, 3, 5]), np.ones(6),
+                                  np.array([1.0, -2.0, 10.0, 5.0, -1.0, 4.0]))
+        self.logs.done = np.array([False, False, True, True, False, True])
+
+    def test_next_action_stays_within_episode(self):
+        np.testing.assert_array_equal(self.X.logged_next_action(self.logs), [4, 6, 0, 0, 5, 0])
+
+    def test_return_to_go(self):
+        np.testing.assert_allclose(self.X.return_to_go(self.logs), [9, 8, 10, 5, 3, 4])
+
+    def test_rejects_unsorted_or_truncated_logs(self):
+        self.logs.done[2] = False                     # episode 7 now runs into episode 9
+        with self.assertRaises(ValueError):
+            self.X.logged_next_action(self.logs)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,14 @@
+  fold 1/4 done in 437s
+  fold 2/4 done in 354s
+  fold 3/4 done in 468s
+  fold 4/4 done in 280s
+[review x1] WDR   23.16 [ 19.91, 26.42]  PDWIS   19.11 [ 15.03, 23.19]  DM   21.36  ESS/fold 33  | vs ref: PDWIS +0.00 [+0.00,+0.00] WDR +0.00 [+0.00,+0.00] DM +0.00 [+0.00,+0.00]
+[review x2] WDR   20.04 [ 13.85, 26.23]  PDWIS   16.29 [  9.63, 22.94]  DM   21.00  ESS/fold 22  | vs ref: PDWIS -2.82 [-8.86,+3.21] WDR -3.12 [-9.20,+2.96] DM -0.36 [-0.40,-0.32]
+[review x3] WDR   21.10 [ 15.75, 26.45]  PDWIS   17.36 [ 11.80, 22.92]  DM   20.53  ESS/fold 23  | vs ref: PDWIS -1.75 [-6.98,+3.48] WDR -2.06 [-7.34,+3.22] DM -0.83 [-0.87,-0.79]
+[review x5] WDR   19.34 [ 14.77, 23.90]  PDWIS   15.01 [  9.87, 20.16]  DM   19.54  ESS/fold 24  | vs ref: PDWIS -4.10 [-9.02,+0.83] WDR -3.83 [-8.73,+1.08] DM -1.82 [-1.87,-1.77]
+[review x8] WDR   20.99 [ 17.33, 24.65]  PDWIS   17.38 [ 13.70, 21.05]  DM   18.80  ESS/fold 18  | vs ref: PDWIS -1.73 [-5.33,+1.86] WDR -2.17 [-6.22,+1.87] DM -2.56 [-2.62,-2.50]
+  fold 1/4 done
+  fold 2/4 done
+  fold 3/4 done
+  fold 4/4 done
+Wrote /Users/srijapentyala/hvac-followup-policy-optimization/submission/results/review_tradeoff.json

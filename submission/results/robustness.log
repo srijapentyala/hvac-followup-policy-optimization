@@ -1,0 +1,24 @@
+  fold 1/4 done in 31602s
+  fold 2/4 done in 1459s
+  fold 3/4 done in 1288s
+  fold 4/4 done in 1678s
+[fqi_reg] WDR   22.73 [ 19.54, 25.92]  PDWIS   19.15 [ 15.06, 23.24]  DM   21.36  ESS/fold 32  | vs ref: PDWIS +0.00 [+0.00,+0.00] WDR +0.00 [+0.00,+0.00] DM +0.00 [+0.00,+0.00]
+[+p0] WDR   23.28 [ 20.06, 26.50]  PDWIS   19.11 [ 15.02, 23.20]  DM   21.36  ESS/fold 32  | vs ref: PDWIS -0.04 [-0.08,+0.00] WDR +0.55 [+0.06,+1.05] DM -0.01 [-0.03,+0.01]
+[+cold] WDR   22.39 [ 18.99, 25.79]  PDWIS   19.27 [ 15.18, 23.35]  DM   21.16  ESS/fold 32  | vs ref: PDWIS +0.12 [-0.26,+0.50] WDR -0.34 [-1.30,+0.62] DM -0.20 [-0.23,-0.18]
+[+repeat] WDR   22.60 [ 19.11, 26.10]  PDWIS   19.87 [ 15.66, 24.07]  DM   21.24  ESS/fold 26  | vs ref: PDWIS +0.72 [-0.34,+1.78] WDR -0.13 [-0.97,+0.71] DM -0.13 [-0.14,-0.11]
+[+risk] WDR   22.91 [ 19.63, 26.19]  PDWIS   19.15 [ 15.06, 23.23]  DM   21.34  ESS/fold 33  | vs ref: PDWIS +0.00 [-0.01,+0.01] WDR +0.18 [-0.15,+0.52] DM -0.02 [-0.04,-0.01]
+[+nonmember] WDR   23.09 [ 19.88, 26.29]  PDWIS   19.15 [ 15.06, 23.24]  DM   21.36  ESS/fold 32  | vs ref: PDWIS +0.00 [+0.00,+0.00] WDR +0.36 [-0.00,+0.72] DM -0.00 [-0.01,+0.00]
+[guarded (submitted)] WDR   23.16 [ 19.91, 26.42]  PDWIS   19.11 [ 15.03, 23.19]  DM   21.36  ESS/fold 33  | vs ref: PDWIS -0.04 [-0.08,+0.01] WDR +0.43 [-0.16,+1.02] DM -0.00 [-0.02,+0.01]
+[guarded+repeat] WDR   22.95 [ 19.42, 26.48]  PDWIS   19.83 [ 15.63, 24.03]  DM   21.25  ESS/fold 26  | vs ref: PDWIS +0.68 [-0.37,+1.74] WDR +0.22 [-0.84,+1.28] DM -0.11 [-0.13,-0.09]
+[guarded+cold] WDR   22.13 [ 18.83, 25.43]  PDWIS   19.27 [ 15.19, 23.35]  DM   21.11  ESS/fold 32  | vs ref: PDWIS +0.12 [-0.26,+0.50] WDR -0.60 [-1.47,+0.27] DM -0.26 [-0.28,-0.23]
+[rule_policy] WDR   15.81 [ 13.74, 17.88]  PDWIS   14.83 [ 12.72, 16.94]  DM   14.51  ESS/fold 8  | vs ref: PDWIS -4.32 [-8.52,-0.11] WDR -6.92 [-10.52,-3.32] DM -6.86 [-6.98,-6.73]
+[fqi_reg@hint30] WDR   21.74 [ 18.75, 24.73]  PDWIS   17.17 [ 13.34, 20.99]  DM   21.23  ESS/fold 32  | vs ref: PDWIS -1.98 [-4.22,+0.26] WDR -0.99 [-2.53,+0.55] DM -0.13 [-0.16,-0.10]
+[guarded (submitted)@hint30] WDR   21.37 [ 18.50, 24.24]  PDWIS   17.15 [ 13.32, 20.97]  DM   21.19  ESS/fold 33  | vs ref: PDWIS -2.00 [-4.24,+0.23] WDR -1.36 [-2.81,+0.09] DM -0.17 [-0.21,-0.14]
+[rule_policy@hint30] WDR   15.49 [ 11.88, 19.10]  PDWIS   15.75 [ 10.72, 20.77]  DM   13.95  ESS/fold 17  | vs ref: PDWIS -3.40 [-9.66,+2.86] WDR -7.24 [-11.88,-2.60] DM -7.41 [-7.55,-7.28]
+[fqi_reg@scores15] WDR   24.19 [ 15.46, 32.91]  PDWIS   25.56 [ 13.82, 37.31]  DM   20.00  ESS/fold 21  | vs ref: PDWIS +6.42 [-5.47,+18.31] WDR +1.46 [-7.56,+10.47] DM -1.37 [-1.44,-1.30]
+[guarded (submitted)@scores15] WDR   23.75 [ 14.91, 32.60]  PDWIS   25.42 [ 13.72, 37.12]  DM   19.94  ESS/fold 21  | vs ref: PDWIS +6.27 [-5.58,+18.12] WDR +1.02 [-8.10,+10.15] DM -1.42 [-1.49,-1.35]
+[rule_policy@scores15] WDR   16.02 [ 14.00, 18.05]  PDWIS   15.52 [ 13.66, 17.39]  DM   14.34  ESS/fold 8  | vs ref: PDWIS -3.62 [-7.77,+0.52] WDR -6.71 [-10.25,-3.16] DM -7.02 [-7.15,-6.90]
+[fqi_reg@both] WDR   24.95 [ 14.26, 35.65]  PDWIS   30.31 [ 12.71, 47.91]  DM   19.85  ESS/fold 13  | vs ref: PDWIS +11.16 [-6.62,+28.94] WDR +2.22 [-8.86,+13.30] DM -1.51 [-1.58,-1.44]
+[guarded (submitted)@both] WDR   24.42 [ 13.69, 35.14]  PDWIS   29.95 [ 12.39, 47.52]  DM   19.78  ESS/fold 13  | vs ref: PDWIS +10.80 [-6.95,+28.56] WDR +1.69 [-9.44,+12.81] DM -1.59 [-1.66,-1.51]
+[rule_policy@both] WDR   15.51 [ 12.07, 18.95]  PDWIS   15.96 [ 11.16, 20.77]  DM   13.75  ESS/fold 36  | vs ref: PDWIS -3.18 [-9.33,+2.97] WDR -7.22 [-11.71,-2.73] DM -7.61 [-7.74,-7.48]
+Wrote /Users/srijapentyala/hvac-followup-policy-optimization/submission/results/robustness.json
