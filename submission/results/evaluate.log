@@ -1,13 +1,14 @@
 Loading train + valid logs ...
-  fold 1/4 done in 179s
-  fold 2/4 done in 345s
-  fold 3/4 done in 610s
-  fold 4/4 done in 10242s
-[always_check_in] WDR  -30.93 [-34.93,-26.92]  PDWIS  -26.61 [-32.24,-20.97]  DM  -26.97  ESS/fold 18
-[always_estimate_nudge] WDR  -49.60 [-52.35,-46.86]  PDWIS  -45.50 [-49.12,-41.89]  DM  -45.57  ESS/fold 85
-[always_escalate] WDR  -19.88 [-20.28,-19.48]  PDWIS  -19.97 [-20.61,-19.34]  DM  -19.29  ESS/fold 123
-[simple_rule] WDR   -5.92 [-10.68, -1.16]  PDWIS   -6.00 [-10.81, -1.18]  DM   -1.68  ESS/fold 33
-[behavior_cloning] WDR  -31.77 [-33.44,-30.09]  PDWIS  -31.98 [-33.81,-30.15]  DM  -29.56  ESS/fold 141
-[rule_policy (ours, fallback)] WDR   15.81 [ 13.74, 17.88]  PDWIS   14.83 [ 12.72, 16.94]  DM   14.53  ESS/fold 8
-[fqi_policy (ours, submitted)] WDR   22.73 [ 19.54, 25.92]  PDWIS   19.15 [ 15.06, 23.24]  DM   21.36  ESS/fold 32
-Wrote /Users/deepank/Downloads/hvac_followup_policy_optimization/submission/results/ope_results.md
+  fold 1/4 done in 862s
+  fold 2/4 done in 665s
+  fold 3/4 done in 643s
+  fold 4/4 done in 659s
+[always_check_in] WDR  -30.93 [-34.93,-26.92]  PDWIS  -26.61 [-32.24,-20.97]  DM  -26.97  ESS/fold 18  | vs ref: PDWIS -45.76 [-52.81,-38.70] WDR -53.66 [-58.84,-48.47] DM -48.33 [-48.68,-47.98]
+[always_estimate_nudge] WDR  -49.60 [-52.35,-46.86]  PDWIS  -45.50 [-49.12,-41.89]  DM  -45.57  ESS/fold 85  | vs ref: PDWIS -64.65 [-70.13,-59.17] WDR -72.33 [-76.52,-68.15] DM -66.94 [-67.13,-66.74]
+[always_escalate] WDR  -19.88 [-20.28,-19.48]  PDWIS  -19.97 [-20.61,-19.34]  DM  -19.29  ESS/fold 123  | vs ref: PDWIS -39.12 [-43.27,-34.97] WDR -42.61 [-45.79,-39.42] DM -40.66 [-41.01,-40.31]
+[simple_rule] WDR   -5.92 [-10.68, -1.16]  PDWIS   -6.00 [-10.81, -1.18]  DM   -1.68  ESS/fold 33  | vs ref: PDWIS -25.15 [-31.48,-18.81] WDR -28.65 [-34.48,-22.83] DM -23.05 [-23.28,-22.81]
+[behavior_cloning] WDR  -31.77 [-33.44,-30.09]  PDWIS  -31.98 [-33.81,-30.15]  DM  -29.56  ESS/fold 141  | vs ref: PDWIS -51.13 [-55.64,-46.61] WDR -54.50 [-58.11,-50.89] DM -50.93 [-51.20,-50.65]
+[rule_policy (ours, fallback)] WDR   15.81 [ 13.74, 17.88]  PDWIS   14.83 [ 12.72, 16.94]  DM   14.51  ESS/fold 8  | vs ref: PDWIS -4.32 [-8.52,-0.11] WDR -6.92 [-10.52,-3.32] DM -6.86 [-6.98,-6.73]
+[fqi_policy (ours, model only)] WDR   22.73 [ 19.54, 25.92]  PDWIS   19.15 [ 15.06, 23.24]  DM   21.36  ESS/fold 32  | vs ref: PDWIS +0.00 [+0.00,+0.00] WDR +0.00 [+0.00,+0.00] DM +0.00 [+0.00,+0.00]
+[fqi_guarded (ours, submitted)] WDR   23.16 [ 19.91, 26.42]  PDWIS   19.11 [ 15.03, 23.19]  DM   21.36  ESS/fold 33  | vs ref: PDWIS -0.04 [-0.08,+0.01] WDR +0.43 [-0.16,+1.02] DM -0.00 [-0.02,+0.01]
+Wrote /Users/srijapentyala/hvac-followup-policy-optimization/submission/results/ope_results.md

@@ -20,9 +20,10 @@ shared noise.
 The old policy's value is its plain on-policy average return.
 
 Usage (from inside submission/):
-    python evaluate.py               # ~15 min on a laptop
+    python evaluate.py               # ~20 min on a laptop
     python evaluate.py --folds 2     # quicker, noisier
-Writes results/ope_results.json and results/ope_results.md
+    python evaluate.py --holdout     # the provided split: train_logs -> valid_logs (~5 min)
+Writes results/ope_results.{json,md} (or results/holdout_valid.{json,md}).
 """
 
 from __future__ import annotations
@@ -132,24 +133,35 @@ def fixed(fn: Callable[[dict, list], str]) -> Builder:
     return lambda train_logs: pol
 
 
-def apply_guardrail(actions: np.ndarray, obs: Sequence[dict]) -> np.ndarray:
+def apply_guardrail(actions: np.ndarray, obs: Sequence[dict],
+                    rules: frozenset = P.GUARD_RULES) -> np.ndarray:
     """Overwrite actions where policy.guardrail() forces one (as act() does)."""
     for i, o in enumerate(obs):
-        forced = P.guardrail(o)
+        forced = P.guardrail(o, rules)
         if forced is not None:
             actions[i] = T.A_IDX[forced]
     return actions
 
 
-def greedy(q_fn: Callable[[np.ndarray], np.ndarray]) -> PolicyFn:
-    """argmax of a Q-function (n x A), with the production guardrail applied."""
-    return lambda X, obs: apply_guardrail(q_fn(X).argmax(axis=1), obs)
+def greedy(q_fn: Callable[[np.ndarray], np.ndarray], rules: frozenset = P.GUARD_RULES) -> PolicyFn:
+    """argmax of a Q-function (n x A) over allowed actions, with the guardrail: exactly policy.choose().
+
+    rules=frozenset() reproduces the original submission (unhappy -> human only).
+    """
+    def policy(X: np.ndarray, obs: List[dict]) -> np.ndarray:
+        q = np.array(q_fn(X), dtype=np.float64, copy=True)
+        if rules:
+            for i, o in enumerate(obs):
+                for a in P.blocked_actions(o, rules):
+                    q[i, T.A_IDX[a]] = -np.inf
+        return apply_guardrail(q.argmax(axis=1), obs, rules)
+    return policy
 
 
-def fqi_builder(params: Dict) -> Builder:
+def fqi_builder(params: Dict, rules: frozenset = P.GUARD_RULES) -> Builder:
     def build(train_logs: T.Logs) -> PolicyFn:
         models = T.fit_fqi(train_logs, params=params, verbose=False)
-        return greedy(lambda X: T.predict_q(models, X))
+        return greedy(lambda X: T.predict_q(models, X), rules)
     return build
 
 
@@ -166,7 +178,8 @@ def candidate_policies() -> Dict[str, Builder]:
         "simple_rule": fixed(B.simple_rule),
         "behavior_cloning": bc_builder,
         "rule_policy (ours, fallback)": fixed(P.rule_policy),
-        "fqi_policy (ours, submitted)": fqi_builder(T.Q_PARAMS),
+        "fqi_policy (ours, model only)": fqi_builder(T.Q_PARAMS, rules=frozenset()),
+        "fqi_guarded (ours, submitted)": fqi_builder(T.Q_PARAMS),
     }
 
 
@@ -291,21 +304,46 @@ def crossfit(logs: T.Logs, builders: Dict[str, Builder], k: int = 4, seed: int =
     for f in range(k):
         t0 = time.time()
         train, test = logs.subset(row_fold != f), logs.subset(row_fold == f)
-        ep = Episodes(test)
-        n_episodes += ep.n
-        brng = np.random.default_rng(1000 + f)
-        boot_idx = [brng.integers(0, ep.n, ep.n) for _ in range(N_BOOT)]
-        logged_points.append(float(ep.returns.mean()))
-        logged_boots.append(np.array([ep.returns[b].mean() for b in boot_idx]))
-        slice_keys = {s: np.array([fn(o) for o in ep.first_obs]) for s, fn in slices.items()}
-        for name, build in builders.items():
-            per_policy[name].append(evaluate_on_fold(build(train), test, ep, boot_idx, slice_keys))
+        evals, point, boot, n = _evaluate_split(train, test, builders, slices, boot_seed=1000 + f)
+        n_episodes += n
+        logged_points.append(point)
+        logged_boots.append(boot)
+        for name, fe in evals.items():
+            per_policy[name].append(fe)
         if verbose:
             print(f"  fold {f + 1}/{k} done in {time.time() - t0:.0f}s", flush=True)
 
+    return _collect(f"{k}-fold cross-fit over {n_episodes} episodes", per_policy,
+                    logged_points, logged_boots, reference, verbose)
+
+
+def holdout(train: T.Logs, test: T.Logs, builders: Dict[str, Builder],
+            slices: Optional[Dict[str, SliceFn]] = None, reference: Optional[str] = None,
+            verbose: bool = True) -> Dict:
+    """The company's own split: policies trained on train_logs, everything scored on valid_logs."""
+    evals, point, boot, n = _evaluate_split(train, test, builders, slices or {}, boot_seed=1000)
+    return _collect(f"train_logs -> valid_logs hold-out ({n} episodes)", {k: [v] for k, v in evals.items()},
+                    [point], [boot], reference, verbose)
+
+
+def _evaluate_split(train: T.Logs, test: T.Logs, builders: Dict[str, Builder],
+                    slices: Dict[str, SliceFn], boot_seed: int
+                    ) -> Tuple[Dict[str, FoldEval], float, np.ndarray, int]:
+    ep = Episodes(test)
+    brng = np.random.default_rng(boot_seed)
+    boot_idx = [brng.integers(0, ep.n, ep.n) for _ in range(N_BOOT)]
+    logged_boot = np.array([ep.returns[b].mean() for b in boot_idx])
+    slice_keys = {s: np.array([fn(o) for o in ep.first_obs]) for s, fn in slices.items()}
+    evals = {name: evaluate_on_fold(build(train), test, ep, boot_idx, slice_keys)
+             for name, build in builders.items()}
+    return evals, float(ep.returns.mean()), logged_boot, ep.n
+
+
+def _collect(protocol: str, per_policy: Dict[str, List[FoldEval]], logged_points: List[float],
+             logged_boots: List[np.ndarray], reference: Optional[str], verbose: bool) -> Dict:
     lv, llo, lhi = pooled_interval([np.array([v]) for v in logged_points],
                                    [b[:, None] for b in logged_boots])
-    results: Dict = {"protocol": f"{k}-fold cross-fit over {n_episodes} episodes",
+    results: Dict = {"protocol": protocol,
                      "logged_policy": {"value": float(lv[0]), "lo": float(llo[0]), "hi": float(lhi[0])}}
     ref = per_policy.get(reference) if reference else None
     for name, folds in per_policy.items():
@@ -330,19 +368,26 @@ def format_line(name: str, r: Dict) -> str:
 # Reporting
 # --------------------------------------------------------------------------
 
+def _paired(r: Dict) -> str:
+    if "WDR_vs_ref" not in r:
+        return ""
+    return f"{r['WDR_vs_ref']:+.1f} [{r['WDR_vs_ref_lo']:+.1f}, {r['WDR_vs_ref_hi']:+.1f}]"
+
+
 def write_markdown(results: Dict, path: Path) -> None:
     lg = results["logged_policy"]
     lines = [f"Protocol: {results['protocol']}. Value = expected episode return (higher is better).\n",
              f"Old (logged) policy, on-policy: **{lg['value']:.2f}** [{lg['lo']:.2f}, {lg['hi']:.2f}]\n",
-             "| Policy | WDR | 95% CI | PDWIS | 95% CI | DM (FQE) | WDR gain vs old, 95% CI | ESS/fold |",
-             "|---|---:|---|---:|---|---:|---|---:|"]
+             "| Policy | WDR | 95% CI | PDWIS | 95% CI | DM (FQE) | WDR gain vs old, 95% CI "
+             "| paired WDR vs model-only FQI, 95% CI | ESS/fold |",
+             "|---|---:|---|---:|---|---:|---|---|---:|"]
     names = [n for n in results if n not in ("protocol", "logged_policy")]
     for n in names:
         r = results[n]
         lines.append(f"| {n} | {r['WDR']:.2f} | [{r['WDR_lo']:.1f}, {r['WDR_hi']:.1f}] | {r['PDWIS']:.2f} | "
                      f"[{r['PDWIS_lo']:.1f}, {r['PDWIS_hi']:.1f}] | {r['DM']:.2f} | "
                      f"{r['WDR_vs_logged']:+.1f} [{r['WDR_vs_logged_lo']:+.1f}, "
-                     f"{r['WDR_vs_logged_hi']:+.1f}] | {r['ESS_per_fold']:.0f} |")
+                     f"{r['WDR_vs_logged_hi']:+.1f}] | {_paired(r)} | {r['ESS_per_fold']:.0f} |")
     lines += ["\n### Action mix on logged states\n",
               "| Policy | " + " | ".join(ACTIONS) + " |",
               "|---|" + "---:|" * len(ACTIONS)]
@@ -369,16 +414,28 @@ def load_all_logs() -> T.Logs:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--folds", type=int, default=4)
+    ap.add_argument("--holdout", action="store_true",
+                    help="train on train_logs, score on valid_logs (the provided split)")
     ap.add_argument("--out", default=str(HERE / "results"))
     args = ap.parse_args()
-    print("Loading train + valid logs ...")
-    results = crossfit(load_all_logs(), candidate_policies(), k=args.folds, slices=SLICES)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    with (out / "ope_results.json").open("w") as fh:
+    reference = "fqi_policy (ours, model only)"
+    if args.holdout:
+        print("Loading train and valid logs separately ...")
+        train = T.load_logs([T.DEFAULT_DATA / "train_logs.jsonl"])
+        valid = T.load_logs([T.DEFAULT_DATA / "valid_logs.jsonl"])
+        results = holdout(train, valid, candidate_policies(), slices=SLICES, reference=reference)
+        stem = "holdout_valid"
+    else:
+        print("Loading train + valid logs ...")
+        results = crossfit(load_all_logs(), candidate_policies(), k=args.folds, slices=SLICES,
+                           reference=reference)
+        stem = "ope_results"
+    with (out / f"{stem}.json").open("w") as fh:
         json.dump(results, fh, indent=2)
-    write_markdown(results, out / "ope_results.md")
-    print(f"Wrote {out / 'ope_results.md'}")
+    write_markdown(results, out / f"{stem}.md")
+    print(f"Wrote {out / (stem + '.md')}")
 
 
 if __name__ == "__main__":
