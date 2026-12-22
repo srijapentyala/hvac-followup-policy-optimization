@@ -177,7 +177,7 @@ where FQE is fitted on the scored fold). `results/evaluator_check.md`:
 
 | Check | Predicted | Actual | Bias [95% CI] |
 |---|---:|---:|---|
-| Old policy, overall | −12.3 | −13.6 | +1.3 [+0.8, +1.8] |
+| Old policy, overall | −12.3 | −13.6 | +1.3 [+0.8, +1.7] |
 | Worst-predicted slice (topic, estimate value, track, first signal) | | | within ±3.9 |
 | Lowest 10% of predicted values | −34.9 | −38.7 | +3.9 |
 | Highest 10% of predicted values | 25.5 | 28.1 | −2.6 |
