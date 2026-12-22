@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE.parent))
 import policy as P  # noqa: E402
 
 DATA = HERE.parent.parent / "data" / "valid_logs.jsonl"
+needs_logs = unittest.skipUnless(DATA.exists(), "company logs not present in data/ (not shipped: size limit)")
 
 
 def base_obs(**overrides):
@@ -37,6 +38,7 @@ class TestPolicy(unittest.TestCase):
     def test_model_loads(self):
         self.assertIsNotNone(P._load_model(), "models/fqi_model.json missing or unreadable")
 
+    @needs_logs
     def test_valid_actions_on_logged_observations(self):
         with DATA.open() as fh:
             for i, line in enumerate(fh):
@@ -66,6 +68,7 @@ class TestPolicy(unittest.TestCase):
         for obs in cases:
             self.assertIn(P.act(obs, []), P.ACTIONS)
 
+    @needs_logs
     def test_rule_fallback_valid(self):
         with DATA.open() as fh:
             for i, line in enumerate(fh):
@@ -110,6 +113,7 @@ class TestPolicy(unittest.TestCase):
         self.assertEqual(P.normalize_observation(base_obs(previous_actions="CHECK_IN"))["previous_actions"],
                          ["CHECK_IN"])
 
+    @needs_logs
     def test_normalize_is_identity_on_logged_data(self):
         with DATA.open() as fh:
             for i, line in enumerate(fh):
@@ -142,6 +146,7 @@ class TestPolicy(unittest.TestCase):
         obs = P.normalize_observation(base_obs(membership_status="none"))
         self.assertIn("MEMBERSHIP_TOUCH", P.blocked_actions(obs))
 
+    @needs_logs
     def test_choose_never_returns_blocked_action(self):
         with DATA.open() as fh:
             for i, line in enumerate(fh):

@@ -68,7 +68,9 @@ submission/
 
 ## Reproduce
 
-From inside `submission/`, with the company's logs in `../data/`:
+From inside `submission/`, with the company's logs in `../data/`. The logs
+(111 MB) are not included in this package because of the upload size limit. Without them,
+the policy and model still work, and the 4 tests that replay logged observations are skipped.
 
 ```bash
 pip install -r requirements.txt          # only needed for train / evaluate / full tests

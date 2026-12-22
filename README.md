@@ -391,7 +391,7 @@ README.md                 this page
 TASK.md                   the original assignment
 ruff.toml                 lint configuration
 starter/                  the provided starter code and policy checker
-data/manifest.json        data description (the logs themselves are not redistributed)
+data/manifest.json        data description (the logs themselves are not included: size limit)
 submission/
   README.md               submission-level guide, with the full results file index
   report.md               the full write-up: answers Q1–Q7
@@ -411,7 +411,7 @@ submission/
 ## 12. Running it
 
 ```bash
-# Check the submitted policy: no dependencies needed
+# Check the submitted policy: no dependencies needed (needs the logs in data/)
 python starter/check_policy.py --policy submission/policy.py
 
 cd submission
@@ -426,9 +426,12 @@ python experiments.py <round>              # selection | improvement | innovatio
 python make_figures.py                     # report figures (needs matplotlib)
 ```
 
-**Data:** the company-provided logs (`data/*.jsonl`) are not redistributed.
-Put `train_logs.jsonl` and `valid_logs.jsonl` in `data/` to retrain or
-re-evaluate. The submitted policy and model run without them.
+**Data:** the company-provided logs (`data/*.jsonl`, 111 MB) are not included:
+they exceed the 20 MB upload limit and are the company's own files. Put
+`train_logs.jsonl` and `valid_logs.jsonl` back in `data/` to retrain,
+re-evaluate or run `starter/check_policy.py` (it reads the logs). The policy and
+model need no data at all. Without the logs, the 4 tests that replay logged
+observations are skipped and the other 30 run.
 
 **Reproducibility:** all randomness is seeded. Retraining reproduces the model
 file byte for byte, and the exported model matches scikit-learn to about 1e-5.
