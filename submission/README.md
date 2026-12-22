@@ -45,6 +45,7 @@ submission/
     ope_results.md/.json          main comparison + slices        (evaluate.py)
     holdout_valid.md/.json        same, on the provided split: train_logs -> valid_logs (evaluate.py --holdout)
     robustness.json               product rules, noisy-evaluator stress tests (experiments.py robustness)
+    stress.json                   harsher noise on the submitted policy, decision changes (experiments.py stress)
     reward_sensitivity.json       ranking under re-weighted rewards (experiments.py rewards)
     outcome_rates.json            opt-out / sales / reviews ...   (experiments.py outcomes)
     policy_profile.json           action mix of the shipped act() by context (experiments.py explain)
@@ -61,6 +62,7 @@ submission/
     test_ope.py      estimators recover a KNOWN true value; WDR stays correct with a wrong model;
                      evaluator-check helpers
     test_train.py    FQI prefers a delayed reward; JSON export == sklearn; no leakage fields
+    test_stress.py   stress-test corruption: deterministic, old scenarios unchanged, unhappy never hidden
   requirements.txt  pinned numpy + scikit-learn, for training / evaluation / full tests only
 ```
 
@@ -71,12 +73,12 @@ From inside `submission/`, with the company's logs in `../data/`:
 ```bash
 pip install -r requirements.txt          # only needed for train / evaluate / full tests
 
-python -m unittest discover -s tests     # 30 tests (~10 s); test_policy runs without numpy
+python -m unittest discover -s tests     # 34 tests (~10 s); test_policy runs without numpy
 python train.py --include-valid          # ~1 min: rebuilds models/fqi_model.json bit-identically
 python evaluate.py                       # ~45 min: cross-fitted OPE of baselines + ours -> results/
 python evaluate.py --holdout             # ~5 min: the provided split, train_logs -> valid_logs
 python experiments.py robustness         # any round: selection | improvement | innovation | final |
-                                         #   robustness | outcomes | rewards | explain |
+                                         #   robustness | stress | outcomes | rewards | explain |
                                          #   calibration | tradeoff
 python make_figures.py                   # redraw the report figures (pip install matplotlib)
 python experiments.py final --smoke      # quick wiring check on 2k episodes (numbers too noisy to use)

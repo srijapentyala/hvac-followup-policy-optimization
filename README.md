@@ -64,11 +64,12 @@ python starter/check_policy.py --policy submission/policy.py   # no dependencies
 
 cd submission
 pip install -r requirements.txt            # only for training / evaluation / full tests
-python -m unittest discover -s tests       # 30 tests
+python -m unittest discover -s tests       # 34 tests
 python train.py --include-valid            # rebuild the model (bit-identical)
 python evaluate.py                         # cross-fitted evaluation tables (~45 min)
 python evaluate.py --holdout               # train_logs -> valid_logs protocol
 python experiments.py robustness           # rule ablations + noise stress tests
+python experiments.py stress               # harsher noise on the submitted policy
 python experiments.py calibration          # check the evaluator against a known value
 python make_figures.py                     # report figures (needs matplotlib)
 ```

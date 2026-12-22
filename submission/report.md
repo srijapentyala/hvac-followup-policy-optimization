@@ -365,6 +365,34 @@ widen sharply; DM is the stable reading. On DM, a scrambled hint costs 0.2,
 noisy scores about 1.5, and the gap to the rule policy stays about 6 points.
 The policy does not hinge on `track_hint` being right.
 
+**Harsher stress test** (`python experiments.py stress`, `results/stress.*`). The
+same method, pushed further on the submitted policy: more score noise, a 40%
+scrambled hint, and 10% of non-safety signals missed (an unhappy signal is never
+hidden). DM change is relative to the clean submitted policy.
+
+| Scenario | DM | DM change | Decisions changed |
+|---|---:|---:|---:|
+| clean | 21.4 | — | — |
+| scores σ = 0.15 / 0.20 / 0.25 | 19.9 / 18.9 / 17.3 | −1.4 / −2.5 / −4.1 | 24% / 28% / 32% |
+| `track_hint` 40% scrambled | 21.1 | −0.3 | 5% |
+| 10% of signals missed | 21.1 | −0.3 | 2% |
+| combined (30% hint, σ = 0.15, 10% signals) | 19.6 | −1.8 | 27% |
+| rule_policy: clean / scores σ = 0.20 | 14.5 / 14.1 | | |
+
+Value degrades gracefully and in the expected direction: steadily with score noise,
+barely with a scrambled hint or missed signals. Even at σ = 0.25 the policy (17.3)
+stays above the rule policy on clean inputs (14.5). Score noise flips up to a third
+of decisions but costs little value, because many of those states are near-ties
+between actions. **The noisy scores are the input to watch** (Q7 monitoring).
+
+*A lesson in reading these numbers.* An earlier run of this test, on the model
+before the product rules and with a different noise draw, gave a WDR change of
+**−9.5 [−17.8, −1.2]** at σ = 0.2: apparently significant. Here the same scenario
+gives **+1.8 [−7.9, +11.4]**. Under input noise, the importance-weighted
+estimates depend on which few episodes still match the logged actions, so they
+swing with the noise draw (ESS falls from 33 to 13–29). Only DM moves
+consistently, which is why it is the reading used above.
+
 **A different reward.** If the business values outcomes differently, does the
 ranking survive? The *same* policies are re-scored (cross-fitted PDWIS, not
 retrained) with logged rewards rescaled by outcome:
@@ -541,6 +569,7 @@ turned off without retraining or touching the model.
 | Primary | estimates sold, appointments booked, revenue per thread | above control |
 | Secondary | membership conversions, positive reviews / CSAT, messages per homeowner | reviews may dip: watch |
 | Health | fallback-path rate, action mix drift, latency, errors | fallback ≈ 0% |
+| Input drift | distributions of the four scores and `track_hint` vs. training (e.g. PSI) | stable; score noise σ = 0.25 costs ~4 pts on DM (3.5) |
 
 **Roll back immediately** if any unhappy or safety-flagged customer is not
 escalated, or if the fallback/error rate spikes. **Roll back after a

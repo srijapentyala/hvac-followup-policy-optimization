@@ -12,6 +12,7 @@ was adopted; the robustness round adopted product rules (report Section 3.5).
     python experiments.py innovation    # structured / pooled / monotonic Q, ensemble (~15 min)
     python experiments.py final         # exact last turn, per-turn, policy trees (~17 min)
     python experiments.py robustness    # product rules + noisy-evaluator stress tests (~60 min)
+    python experiments.py stress        # harsher noise on the submitted policy + decision-change rates
     python experiments.py outcomes      # opt-out / sales / bookings / reviews per policy (~3 min)
     python experiments.py rewards       # ranking under re-weighted rewards (~3 min)
     python experiments.py explain       # action profile + readable tree of the shipped act() (~2 min)
@@ -396,11 +397,18 @@ def guarded(q_fn: QFn, rules: frozenset, extra_block: Callable[[dict], set] = No
     return policy
 
 
-def corrupt(o: dict, hint_p: float, score_sd: float) -> dict:
-    """Noisier evaluator: track_hint re-drawn with prob hint_p, scores + N(0, score_sd).
+SAFETY_SIGNAL = "unhappy"
+
+
+def corrupt(o: dict, hint_p: float, score_sd: float, signal_miss: float = 0.0) -> dict:
+    """Noisier evaluator: track_hint re-drawn with prob hint_p, scores + N(0, score_sd),
+    and (optionally) a non-safety customer signal missed with prob signal_miss.
 
     Seeded by (case_id, turn) so a state is corrupted the same way wherever it
     appears (as pi's input and as FQE's next state), which keeps OPE valid.
+    The signal draw happens last and only when signal_miss > 0, so scenarios
+    without it reproduce exactly. An unhappy signal is never hidden: escalation
+    is a guardrail, and missing it is a question for the upstream classifier.
     """
     rng = random.Random(zlib.crc32(f"{o.get('case_id')}|{o.get('turn')}".encode()))
     o = dict(o)
@@ -409,12 +417,16 @@ def corrupt(o: dict, hint_p: float, score_sd: float) -> dict:
     if score_sd:
         for key in P.SCORES:
             o[key] = min(1.0, max(0.0, float(o[key]) + rng.gauss(0, score_sd)))
+    # short-circuit: the random draw only happens for a non-safety signal
+    if (signal_miss and o.get("customer_signal") not in ("none", SAFETY_SIGNAL)
+            and rng.random() < signal_miss):
+        o["customer_signal"] = "none"
     return o
 
 
-def noisy(pol: E.PolicyFn, hint_p: float, score_sd: float) -> E.PolicyFn:
+def noisy(pol: E.PolicyFn, hint_p: float, score_sd: float, signal_miss: float = 0.0) -> E.PolicyFn:
     def policy(X: np.ndarray, obs: List[dict]) -> np.ndarray:
-        seen = [corrupt(o, hint_p, score_sd) for o in obs]
+        seen = [corrupt(o, hint_p, score_sd, signal_miss) for o in obs]
         return pol(np.array([P.featurize(o) for o in seen]), seen)
     return policy
 
@@ -451,12 +463,50 @@ def round_robustness(logs: T.Logs) -> Tuple[Dict[str, E.Builder], str]:
             for name in names}, "fqi_reg"
 
 
+# Harsher scenarios than the robustness round, on the submitted policy only:
+# (hint_p, score_sd, signal_miss). "scores15" bridges to the robustness table.
+STRESS_SCENARIOS = {
+    "scores15": (0.0, 0.15, 0.0),
+    "scores20": (0.0, 0.20, 0.0),
+    "scores25": (0.0, 0.25, 0.0),
+    "hint40": (0.4, 0.0, 0.0),
+    "signals10": (0.0, 0.0, 0.1),
+    "combined": (0.3, 0.15, 0.1),
+}
+
+
+def stress_policies(q_fn: QFn) -> Dict[str, E.PolicyFn]:
+    submitted = guarded(q_fn, ALL_RULES)
+    out = {"submitted": submitted, "rule_policy": E.from_act(P.rule_policy)}
+    for name, args in STRESS_SCENARIOS.items():
+        out[f"submitted@{name}"] = noisy(submitted, *args)
+    out["rule_policy@scores20"] = noisy(out["rule_policy"], *STRESS_SCENARIOS["scores20"])
+    return out
+
+
+def round_stress(logs: T.Logs) -> Tuple[Dict[str, E.Builder], str]:
+    cache = FitCache()
+    names = list(stress_policies(lambda X: np.zeros((len(X), N_ACTIONS))))
+    return {name: (lambda n: lambda lg: stress_policies(cache.get("reg", lg, fit_fqi(REG)))[n])(name)
+            for name in names}, "submitted"
+
+
+def decision_change_rates(logs: T.Logs) -> Dict[str, float]:
+    """Share of logged states where the corrupted input changes the submitted policy's action."""
+    submitted = guarded(fit_fqi(REG)(logs), ALL_RULES)
+    clean = submitted(logs.X, logs.obs)
+    scenarios = {**{k: (*v, 0.0) for k, v in NOISE_SCENARIOS.items()}, **STRESS_SCENARIOS}
+    return {name: float((noisy(submitted, *args)(logs.X, logs.obs) != clean).mean())
+            for name, args in scenarios.items()}
+
+
 ROUNDS = {
     "selection": (round_selection, "model_selection"),
     "improvement": (round_improvement, "improvement_experiments"),
     "innovation": (round_innovation, "innovation_experiments"),
     "final": (round_final, "final_round"),
     "robustness": (round_robustness, "robustness"),
+    "stress": (round_stress, "stress"),
 }
 
 
@@ -796,6 +846,10 @@ def main() -> None:
         make_round, name = ROUNDS[args.round]
         builders, reference = make_round(logs)
         results = E.crossfit(logs, builders, k=k, reference=reference)
+        if args.round == "stress":
+            results["decision_change_rate"] = decision_change_rates(logs)
+            print("decision change rate vs clean:",
+                  {k_: round(v, 3) for k_, v in results["decision_change_rate"].items()})
     if args.smoke:
         print("(smoke run: results not written)")
         return
