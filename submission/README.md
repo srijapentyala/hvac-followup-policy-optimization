@@ -75,7 +75,7 @@ the policy and model still work, and the 4 tests that replay logged observations
 ```bash
 pip install -r requirements.txt          # only needed for train / evaluate / full tests
 
-python -m unittest discover -s tests     # 34 tests (~10 s); test_policy runs without numpy
+python -m unittest discover -s tests     # 35 tests (~15 s); test_policy runs without numpy
 python train.py --include-valid          # ~1 min: rebuilds models/fqi_model.json bit-identically
 python evaluate.py                       # ~45 min: cross-fitted OPE of baselines + ours -> results/
 python evaluate.py --holdout             # ~5 min: the provided split, train_logs -> valid_logs

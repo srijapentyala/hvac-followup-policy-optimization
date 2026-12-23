@@ -34,6 +34,72 @@ def base_obs(**overrides):
     return obs
 
 
+FIELD_VALUES = {
+    "topic": ["open_estimate", "maintenance_checkin", "membership_renewal", "service_issue",
+              "repair_vs_replace", "install_warranty"],
+    "equipment_type": ["central_ac", "furnace", "heat_pump", "mini_split", "thermostat"],
+    "season": ["spring", "summer", "fall", "winter"],
+    "track_hint": ["relationship", "nurture", "deal"],
+    "heat": ["cold", "warm", "hot"],
+    "estimate_value_bucket": ["none", "low", "medium", "high"],
+    "membership_status": ["none", "active", "expiring", "lapsed"],
+    "customer_signal": ["none", "positive", "price_objection", "competitor", "ask_spouse",
+                        "timing_delay", "unhappy"],
+}
+JUNK = [None, "", "nan", float("nan"), float("inf"), float("-inf"), -1, 10**9, "abc", [], {}, True, "  x  "]
+UNHAPPY_SPELLINGS = ["unhappy", "Unhappy", " UNHAPPY ", "unhappy\n", "UnHappy"]
+
+
+def random_obs(rng):
+    """A well-formed observation with every field drawn at random."""
+    obs = base_obs(turn=rng.randint(0, 3), day=rng.randint(0, 30),
+                   weather_extreme=rng.random() < 0.3, ignored_count=rng.randint(0, 3),
+                   touch_count=rng.randint(0, 4), user_patience=rng.randint(0, 3),
+                   previous_actions=rng.sample(P.ACTIONS, rng.randint(0, 3)))
+    for field, values in FIELD_VALUES.items():
+        obs[field] = rng.choice(values)
+    for field in ("urgency_score", "price_sensitivity_score", "service_risk_score", "relationship_score"):
+        obs[field] = rng.random()
+    return obs
+
+
+def mangle(obs, rng):
+    """Drop fields, insert junk, change casing/whitespace, or stringify values."""
+    obs = dict(obs)
+    for key in rng.sample(sorted(obs), rng.randint(1, 6)):
+        r = rng.random()
+        if r < 0.25:
+            obs.pop(key)
+        elif r < 0.55:
+            obs[key] = rng.choice(JUNK)
+        elif r < 0.8 and isinstance(obs[key], str):
+            obs[key] = rng.choice([obs[key].upper(), obs[key].title(), f"  {obs[key]}\t"])
+        else:
+            obs[key] = str(obs[key])
+    return obs
+
+
+class TestFuzz(unittest.TestCase):
+    """Seeded fuzzing of act(): FUZZ_N cases (default 2,000; e.g. FUZZ_N=80000 for a long run)."""
+
+    def test_mangled_inputs_never_break_act(self):
+        import os
+        import random
+
+        rng = random.Random(20261223)
+        histories = [[], None, "junk", [1, 2], [{"action": "CHECK_IN"}],
+                     [{"observation": {}, "action": None}]]
+        for i in range(int(os.environ.get("FUZZ_N", "2000"))):
+            obs = mangle(random_obs(rng), rng)
+            unhappy = rng.random() < 0.15
+            if unhappy:
+                obs["customer_signal"] = rng.choice(UNHAPPY_SPELLINGS)
+            action = P.act(obs, rng.choice(histories))  # must not raise
+            self.assertIn(action, P.ACTIONS, f"case {i}: {obs!r}")
+            if unhappy:
+                self.assertEqual(action, "ESCALATE_TO_HUMAN", f"case {i}: unhappy not escalated: {obs!r}")
+
+
 class TestPolicy(unittest.TestCase):
     def test_model_loads(self):
         self.assertIsNotNone(P._load_model(), "models/fqi_model.json missing or unreadable")

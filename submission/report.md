@@ -16,9 +16,13 @@ policy's −13.6 points per conversation into +23.2: a gain of +36.8
   (~0.9 ms per decision), with input normalization, escalation guardrails, two
   product rules and a rule-based fallback. `act()` never raises.
 * **Evidence:** three off-policy estimators (importance sampling, doubly robust,
-  fitted value model), 4-fold cross-fitted, paired confidence intervals. It wins
-  on all three, on every slice examined, and on the provided train → valid split
-  (+26.2 vs −13.5). The evaluator itself was checked against a value we know:
+  fitted value model), 4-fold cross-fitted, paired confidence intervals. It beats
+  every baseline on all three, and beats the old policy on every slice examined
+  and on the provided train → valid split (+26.2 vs −13.5). Against my own
+  hand-written rule policy the margin is smaller and less certain: 4–7 points
+  overall, tied on three slices, and about level on one estimator in the
+  train → valid split (Sections 3.2, 3.3). The evaluator itself was checked
+  against a value we know:
   it predicts the old policy's return within 1.3 points (Section 3.1).
 * **Robustness:** still first with 30% of `track_hint` values scrambled, with
   noisy scores, and under four alternative reward weightings (Section 3.5).
@@ -611,10 +615,11 @@ See `README.md`. `python train.py --include-valid` rebuilds the submitted model
 `python evaluate.py --holdout` the train→valid protocol, and
 `python experiments.py <round>` each experiment round (including `robustness`,
 `rewards`, `outcomes`, `explain`, `calibration` and `tradeoff`), and
-`python make_figures.py` redraws the figures from the archived results. The 34
-tests run in a few seconds.
+`python make_figures.py` redraws the figures from the archived results. The 35
+tests run in about 15 seconds.
 
-**Tests** (`tests/`): besides policy behaviour and robustness, the estimators are
+**Tests** (`tests/`): besides policy behaviour and robustness (including a seeded
+fuzz test of `act()` on mangled inputs; `FUZZ_N=80000` for a long run), the estimators are
 checked against a synthetic problem with a *known* true value. PDWIS and WDR
 recover it, WDR stays correct when the value model is deliberately wrong
 (double robustness), and an injected weighting bug makes these tests fail. FQI is

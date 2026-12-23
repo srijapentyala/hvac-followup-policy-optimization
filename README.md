@@ -177,31 +177,16 @@ rule can be turned on or off without retraining.
 
 ### What the policy actually does
 
-I ran the final `act()` on every logged state and looked at what it chooses.
-Here is the behaviour in product terms:
-
-- **It waits** about a third of the time: on cold threads, when patience is
-  low, or after the useful touch has already happened.
-- **It offers to schedule** (about 23% of decisions) when there's an open
-  estimate and the customer has said something concrete it can respond to. It
-  also makes a closing offer on the last turn of warm sales threads.
-- **It brings up memberships** (about 20%) with existing, expiring or lapsed
-  members on maintenance and renewal threads, and never with non-members.
-- **It asks about the objection** (about 8%) on sales threads where the
-  customer hasn't said anything yet, to find out what's blocking them. It
-  almost never does this on relationship threads, where it rarely helps.
-- **It checks in** (about 7%) early on service threads with no estimate or
-  membership angle.
-- **It escalates** (about 5%): always for unhappy or high-risk customers, and
-  more often as the risk score climbs.
-- **It parks threads** (about 4%), mostly on the last turn, when they've gone
-  cold.
-- **It rarely nudges blindly** (about 2%). A nudge with nothing to respond to
-  is the weakest way to get a reply and carries the highest opt-out cost.
-
-If I had to sum it up in one sentence: take care of relationship customers,
-find out what's blocking sales customers, close when there's something to
-close, get unhappy customers to a person, and otherwise don't bother people.
+I ran the final `act()` on every logged state to see what it chooses. It waits
+about a third of the time, offers to schedule when an open estimate meets a
+concrete objection (about 23%), brings up memberships only with members (about
+20%), asks about the objection on quiet sales threads (8%), checks in early on
+service threads (7%), and escalates (5%), parks (4%) or nudges blindly (2%)
+rarely. If I had to sum it up in one sentence: take care of relationship
+customers, find out what's blocking sales customers, close when there's
+something to close, get unhappy customers to a person, and otherwise don't
+bother people. The full breakdown, in product language, is
+[report Q1](submission/report.md#q1-when-does-the-policy-do-what-product-language).
 
 ![Action mix by situation](submission/results/figures/action_mix.png)
 
@@ -247,22 +232,10 @@ answer is known.
 
 ### Overall
 
-Expected return per conversation, higher is better:
-
-| Policy | WDR [95% CI] | PDWIS | DM |
-|---|---|---:|---:|
-| Always nudge the estimate | −49.6 | −45.5 | −45.6 |
-| Imitate the old policy | −31.8 | −32.0 | −29.6 |
-| Always check in | −30.9 | −26.6 | −27.0 |
-| Always escalate | −19.9 | −20.0 | −19.3 |
-| **Old policy (actual, from the logs)** | **−13.6** | | |
-| The provided simple rule | −5.9 | −6.0 | −1.7 |
-| My hand-written rule policy | 15.8 | 14.8 | 14.5 |
-| Learned model alone | 22.7 | 19.2 | 21.4 |
-| **Submitted policy** | **23.2 [19.9, 26.4]** | **19.1** | **21.4** |
-
-The submitted policy comes out ahead of every baseline on all three
-estimators.
+The chart at the top has every policy. The submitted policy comes out ahead of
+every baseline on all three estimators, and my own hand-written rule policy is
+the closest competitor (+15.8). The full table, with confidence intervals for
+each estimator, is in [report Section 3.2](submission/report.md#32-overall-expected-episode-return-higher-is-better).
 
 ### What it means for customers
 
@@ -292,62 +265,37 @@ estimators and the larger cross-fitted run put it clearly ahead.
 
 ### By segment
 
-| Segment | Old | Rule policy | Submitted |
-|---|---:|---:|---:|
-| Deal-track threads | 3.8 | 38.9 | 59.7 |
-| Nurture-track threads | −14.5 | 13.2 | 19.3 |
-| Relationship-track threads | −22.6 | 4.6 | 7.5 |
-| Open estimates | 1.3 | 33.3 | 49.1 |
-| Service issues | −23.0 | 3.6 | 14.7 |
-| First signal: price objection | 3.2 | 35.6 | 56.6 |
-| First signal: unhappy | −25.0 | 17.6 | 17.6 |
-| High-value estimates | 2.5 | 32.6 | 48.1 |
-
-It's the best or tied on nearly every segment. The smallest gains are on
-relationship threads. That makes sense: the value there comes mostly from
-*not* annoying people, rather than from closing anything.
+The biggest gains are on deal-track threads (+3.8 → +59.7) and price
+objections (+3.2 → +56.6). The smallest are on relationship threads (−22.6 →
++7.5), which makes sense: the value there comes mostly from *not* annoying
+people, rather than from closing anything. Against my rule policy it's ahead on
+most segments, and statistically tied on repair-vs-replace and
+install-warranty threads. All 12 segments are in
+[report Section 3.3](submission/report.md#33-slices-wdr-old-policy--actual-logged-return).
 
 ## What didn't work
 
-I tested 15 alternatives over three rounds, and none of them beat the model I
-submitted. I think that's worth showing, so they're all kept in
-`submission/results/`. Some of the more interesting ones:
-
-- **Interaction features** (signal × track, and so on) scored 9.5 points
-  *worse*. More capacity just meant more overfitting.
-- **Averaging five models** gave no gain at five times the cost.
-- **An outcome-decomposed model** looked 8.4 points *better* on a quick small
-  test. On the full evaluation it was 7.2 points worse, a good reminder that
-  small samples lie.
-- **A separate model per turn** was worse, because sharing data across turns
-  helps.
-- **A fully readable depth-6 decision tree** that mimics the policy costs
-  about 4 points. That's roughly the price of complete interpretability, which
-  is useful for a business to know.
-- **More boosting rounds or bigger trees** were worse each time.
+I tested 15 alternatives over three rounds, and none beat the model I
+submitted: interaction features, bigger trees, more boosting rounds, averaging
+five models, a separate model per turn, and an outcome-decomposed model. Two
+lessons stood out. The outcome-decomposed model looked 8.4 points *better* on a
+quick small test and came out 7.2 points *worse* on the full evaluation, a good
+reminder that small samples lie. And a fully readable depth-6 decision tree
+costs about 4 points, which is roughly the price of complete interpretability.
 
 Three quite different model families all landed around 22–23. My read is that
-the policy is close to what the *visible* information allows. Most of the
-remaining gap comes from the customer's true type, which we never get to see.
-Past that point, more tuning would mostly be fitting noise, so I stopped.
+the policy is close to what the *visible* information allows, so I stopped
+tuning. Every round is in
+[report Section 3.4](submission/report.md#34-model-selection-and-experiments-that-did-not-help).
 
 ## How robust it is
 
 **Messier inputs.** I don't know how clean the graders' simulator is, so I
-re-scored the policy after deliberately corrupting what it sees. Logged
-actions and rewards stay untouched, so the evaluation is still valid. Using
-the direct method, which stays stable under these conditions:
-
-| What I changed | Score | Change |
-|---|---:|---:|
-| Nothing (clean) | 21.4 | — |
-| Noise on all scores, σ = 0.15 / 0.20 / 0.25 | 19.9 / 18.9 / 17.3 | −1.4 / −2.5 / −4.1 |
-| 40% of track hints scrambled | 21.1 | −0.3 |
-| 10% of customer signals missed | 21.1 | −0.3 |
-| All of it at once | 19.6 | −1.8 |
-
-It degrades gradually. Even with the heaviest noise, it stays above my rule
-policy on clean data.
+re-scored the policy after deliberately corrupting what it sees: noise on every
+score, 40% of track hints scrambled, 10% of customer signals missed. It degrades
+gradually: −0.3 points for the scrambled hints or missed signals, and −4.1 at
+the heaviest score noise, where it still beats my rule policy on clean data.
+Details are in [report Section 3.5](submission/report.md#35-product-rules-and-stress-tests-resultsrobustness-resultsreward_sensitivityjson).
 
 I should mention one thing here. An earlier version of this test seemed to
 show a large, significant drop of about 9.5 points under noise. When I re-ran
@@ -373,27 +321,13 @@ prefers.
 
 ## Limitations, and what could go wrong
 
-All of this is estimated from historical logs. It isn't a live test, and I
-want to be upfront about what that means:
-
-- **Counterfactuals are inferred, never seen.** Every number about actions the
-  old policy didn't take rests on either importance weights (unbiased but
-  noisy) or a value model (stable but possibly biased).
-- **Some situations are thin on data.** The old policy rarely escalated or
-  parked, so the model's views on those actions in unusual situations are
-  partly guesswork.
-- **It assumes the world stays the same.** The evaluation assumes the logged
-  action probabilities are right, the old policy didn't use information we
-  can't see, and the graders' simulator behaves like the logs.
-- **It only protects what the reward pays for.** Anything the reward doesn't
-  price, the policy won't look after.
-
-On leakage: the policy uses only the current observation, plus the names of
-past actions. It never sees rewards, next observations, final outcomes,
-hidden simulator state or the logged action probabilities. A test checks
-this.
-
-The three failure modes I'd worry about most are:
+All of this is estimated from historical logs. It isn't a live test. Every
+number about an action the old policy didn't take is inferred, and the
+evaluation assumes the graders' simulator behaves like the logs. The report
+covers the limits ([Q4](submission/report.md#q4-limits-of-learning-from-old-logs)),
+leakage ([Q5](submission/report.md#q5-visible-fields-vs-leakage)) and failure modes
+([Q6](submission/report.md#q6-three-most-likely-failure-modes)) in full. The three
+failure modes I'd worry about most:
 
 1. **The world shifts.** For example, track hints get noisier, and the policy
    starts making offers to relationship customers it thinks are deals.
@@ -407,34 +341,15 @@ just *a* valid one.
 
 ## If this went to 5% of real traffic
 
-The full plan is in the report (Q7). The outline:
-
-- **Start in shadow mode** for a week or two: make decisions but don't send
-  them. Have someone review a sample of escalations and offers.
-- **Then a proper randomized 5% test** against the current system, split by
-  homeowner. Log every decision, the model's values and which rule fired, so
-  the next round of offline evaluation has better data.
-- **Watch daily:**
-  - opt-outs;
-  - any unhappy customer who wasn't escalated (the target is zero);
-  - escalation volume against what the support team can handle;
-  - sales and bookings;
-  - reviews;
-  - how often the fallback kicks in;
-  - whether the input scores start to drift.
-- **Know what to expect.** Beating the current system should show up fast
-  (opt-outs within a handful of threads). Confirming the offline *forecast*
-  takes longer: about 600 threads to detect opt-outs running 2 points above
-  forecast. The forecast checks are the ones that should decide whether to
-  expand.
-- **Roll back immediately** if a safety escalation is missed or the fallback
-  rate spikes. Otherwise, use a planned sequential test, and roll back if
-  opt-outs come in 2 points above forecast or sales and bookings 4 points
-  below. Comparing only against the current system would be too loose: it
-  already opts out a quarter of customers.
-- **Explore safely.** No random experimentation on real customers. If new
-  data is needed, randomize only between safe, nearly equal options, and
-  never on escalation.
+The full plan is in [report Q7](submission/report.md#q7-rolling-out-to-5-of-production-traffic).
+In short: shadow mode first, then a randomized 5% test split by homeowner.
+Watch opt-outs, missed escalations (target zero), support-team load, sales,
+reviews and input drift daily. Beating the current system shows up within days;
+confirming the offline *forecast* takes longer (about 600 treated threads for a
+2-point opt-out check), and those forecast checks decide whether to expand.
+Roll back at once if a safety escalation is missed. No random experimentation
+on real customers: if new data is needed, randomize only between safe, nearly
+equal options.
 
 ## What's in the folder
 
@@ -456,7 +371,7 @@ submission/
   make_figures.py         redraws the figures from the saved results
   models/fqi_model.json   the trained model (8 small tree ensembles, about 0.5 MB)
   results/                every table and figure behind the report
-  tests/                  34 unit tests
+  tests/                  35 unit tests
   requirements.txt        pinned numpy and scikit-learn (training and evaluation only)
 ```
 
@@ -468,7 +383,7 @@ python starter/check_policy.py --policy submission/policy.py
 
 cd submission
 pip install -r requirements.txt            # only needed for training, evaluation and the full tests
-python -m unittest discover -s tests       # 34 tests, about 10 seconds
+python -m unittest discover -s tests       # 35 tests, about 15 seconds
 python train.py --include-valid            # rebuilds the model in about a minute, byte for byte
 python evaluate.py                         # the full cross-fitted evaluation (about 45 minutes)
 python evaluate.py --holdout               # the train → valid check (about 5 minutes)
@@ -482,7 +397,7 @@ python make_figures.py                     # redraws the figures (needs matplotl
 111 MB) aren't included. They're well over the 20 MB upload limit, and they're
 your files anyway. Drop them back into `data/` to retrain, re-evaluate or run
 the starter checker. The policy and model don't need them. Without the logs,
-the four tests that replay logged observations are skipped and the other 30
+the four tests that replay logged observations are skipped and the other 31
 run as normal.
 
 **Reproducibility:** everything is seeded. Retraining produces exactly the same
@@ -497,10 +412,11 @@ structure. The policy itself doesn't use scikit-learn at all.
   them with a small tree walker. No numpy or scikit-learn is needed at
   decision time, nothing touches the network, and each decision takes under a
   millisecond.
-- **It's hard to break.** I fed it about 78,000 deliberately mangled
-  observations: missing fields, NaNs, wrong types, odd casing, junk history.
-  It never crashed and never returned an invalid action. Unhappy customers
-  were escalated however the signal was spelled.
+- **It's hard to break.** A seeded fuzz test (`tests/test_policy.py`,
+  `TestFuzz`) feeds it deliberately mangled observations: missing fields, NaNs,
+  wrong types, odd casing, junk history. It runs 2,000 on every test run, and I
+  ran it at 80,000 (`FUZZ_N=80000`). It never crashed, never returned an invalid
+  action, and escalated unhappy customers however the signal was spelled.
 - **The evaluation scores the code that ships.** The evaluator calls the same
   decision function as `act()`, so the numbers are for exactly what's
   submitted.
